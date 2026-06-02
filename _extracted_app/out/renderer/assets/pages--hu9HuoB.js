@@ -22573,7 +22573,8 @@ var Stage_default = /* @__PURE__ */ defineComponent({
 					const res = await generateSpeech({
 						...provider.speech(model, providerConfig),
 						input,
-						voice: voice.id
+						voice: voice.id,
+						speed: providerConfig.speed,
 					});
 					if (signal.aborted || !res || res.byteLength === 0) return null;
 					return await audioContext.decodeAudioData(res);
