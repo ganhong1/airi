@@ -23,6 +23,9 @@ LICENSES.chromium.html
 # Dependencies
 _extracted_app/node_modules/
 
+# Claude Code
+.claude/
+
 # OS files
 .DS_Store
 Thumbs.db
