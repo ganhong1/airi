@@ -21,7 +21,7 @@ var comet_api_speech_vue_vue_type_script_setup_true_lang_default = /* @__PURE__ 
 		const { providers } = storeToRefs(providersStore);
 		const { t } = useI18n();
 		const defaultVoiceSettings = { speed: 1 };
-		const speed = ref(providers.value[providerId]?.voiceSettings?.speed || providers.value[providerId]?.speed || defaultVoiceSettings.speed);
+		const speed = ref(providers.value[providerId]?.speed ?? providers.value[providerId]?.voiceSettings?.speed ?? defaultVoiceSettings.speed);
 		const model = computed({
 			get: () => providers.value[providerId]?.model || defaultModel,
 			set: (value) => {
@@ -39,7 +39,7 @@ var comet_api_speech_vue_vue_type_script_setup_true_lang_default = /* @__PURE__ 
 		watch(() => providers.value[providerId], (newConfig) => {
 			if (newConfig) {
 				const config = newConfig;
-				const newSpeed = config.voiceSettings?.speed || config.speed || defaultVoiceSettings.speed;
+				const newSpeed = config.speed ?? config.voiceSettings?.speed ?? defaultVoiceSettings.speed;
 				if (Math.abs(speed.value - newSpeed) > .001) speed.value = newSpeed;
 				if (!config.model && model.value !== defaultModel) model.value = defaultModel;
 				if (!config.voice && voice.value !== "alloy") voice.value = "alloy";
