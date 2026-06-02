@@ -1,0 +1,10 @@
+
+.input-list[data-v-aaa24dd1] > * {
+    min-width: 45%;
+}
+@media (max-width: 641px) {
+.input-list[data-v-aaa24dd1] * {
+    min-width: unset;
+    width: 100%;
+}
+}

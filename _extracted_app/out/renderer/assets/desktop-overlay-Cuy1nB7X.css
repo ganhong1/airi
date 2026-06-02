@@ -1,0 +1,112 @@
+
+.desktop-overlay[data-v-6745744f] {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 999999;
+}
+.stale-badge[data-v-6745744f] {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  font: bold 11px/1 system-ui, sans-serif;
+  color: #fbbf24;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  z-index: 20;
+}
+.ghost-pointer[data-v-6745744f] {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  transition: left 0.15s ease, top 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  z-index: 10;
+}
+
+/* Pulsing animation when the agent is executing a click */
+.ghost-pointer--executing[data-v-6745744f] {
+  animation: ghost-pulse-6745744f 0.6s ease-in-out infinite;
+}
+
+/* Fade out after execution completes */
+.ghost-pointer--completed[data-v-6745744f] {
+  animation: ghost-fadeout-6745744f 0.8s ease-out forwards;
+}
+@keyframes ghost-pulse-6745744f {
+0%, 100% { transform: scale(1); opacity: 1;
+}
+50% { transform: scale(1.4); opacity: 0.7;
+}
+}
+@keyframes ghost-fadeout-6745744f {
+0% { transform: scale(1); opacity: 1;
+}
+50% { transform: scale(1.2); opacity: 0.6;
+}
+100% { transform: scale(0.8); opacity: 0;
+}
+}
+
+/* Expanding ring ripple on click */
+.click-ripple[data-v-6745744f] {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid;
+  animation: ripple-expand-6745744f 0.6s ease-out forwards;
+  pointer-events: none;
+  z-index: 9;
+}
+@keyframes ripple-expand-6745744f {
+0% { transform: scale(0.5); opacity: 1;
+}
+100% { transform: scale(2); opacity: 0;
+}
+}
+.target-box[data-v-6745744f] {
+  position: absolute;
+  border: 2px solid rgba(59, 130, 246, 0.6);
+  border-radius: 4px;
+  background: rgba(59, 130, 246, 0.08);
+  z-index: 5;
+}
+.target-label[data-v-6745744f] {
+  position: absolute;
+  top: -24px;
+  left: 0;
+  font: 11px/1.2 system-ui, sans-serif;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 2px 6px;
+  border-radius: 3px;
+  border-left: 3px solid;
+  white-space: nowrap;
+}
+.confidence-badge[data-v-6745744f] {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.candidate-box[data-v-6745744f] {
+  position: absolute;
+  border: 1px dashed;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.04);
+  z-index: 3;
+  transition: opacity 0.3s ease;
+}
+.candidate-label[data-v-6745744f] {
+  position: absolute;
+  top: -16px;
+  left: 0;
+  font: 10px/1 monospace;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 1px 4px;
+  border-radius: 2px;
+}

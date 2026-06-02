@@ -1,0 +1,14 @@
+
+.onboarding-root[data-v-778ff825] {
+  scrollbar-width: none;
+}
+.onboarding-root[data-v-778ff825]::-webkit-scrollbar {
+  display: none;
+}
+.onboarding-content[data-v-778ff825] {
+  padding: 8px 0 20px 0;
+}
+.onboarding-scroll[data-v-778ff825] {
+  padding-top: 8px;
+  padding-bottom: 20px;
+}

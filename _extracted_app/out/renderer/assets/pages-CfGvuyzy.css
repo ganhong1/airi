@@ -1,0 +1,52 @@
+
+.fade-enter-active[data-v-15250c07],
+.fade-leave-active[data-v-15250c07] {
+  transition: opacity 0.2s ease-in-out;
+}
+.fade-enter-from[data-v-15250c07],
+.fade-leave-to[data-v-15250c07] {
+  opacity: 0;
+}
+.fade-enter-to[data-v-15250c07],
+.fade-leave-from[data-v-15250c07] {
+  opacity: 1;
+}
+
+[data-reka-popper-content-wrapper=""]:has(.resource-status-island-tooltip) {
+  z-index: 1000 !important;
+}
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease-in-out;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+.fade-enter-to,
+.fade-leave-from {
+  opacity: 1;
+}
+
+@keyframes wall-move-fc4b6554 {
+0% {
+    transform: translateX(calc(var(--wall-width) * -2));
+}
+100% {
+    transform: translateX(calc(var(--wall-width) * 1));
+}
+}
+.wall[data-v-fc4b6554] {
+  --un-text-opacity:1;color:oklch(clamp(0%, calc(85% * var(--chromatic-bri)), 100%) calc(var(--chromatic-chroma-300) * var(--chromatic-sat)) calc(var(--chromatic-hue) + 0) / var(--un-text-opacity)) /* oklch(clamp(0%, calc(85% * var(--chromatic-bri)), 100%) calc(var(--chromatic-chroma-300) * var(--chromatic-sat)) calc(var(--chromatic-hue) + 0) / %alpha) */;
+
+  --wall-width: 8px;
+  animation: wall-move-fc4b6554 1s linear infinite;
+  background-image: repeating-linear-gradient(
+    45deg,
+    currentColor,
+    currentColor var(--wall-width),
+    #ff00 var(--wall-width),
+    #ff00 calc(var(--wall-width) * 2)
+  );
+  width: calc(100% + 4 * var(--wall-width));
+}

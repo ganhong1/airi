@@ -1,0 +1,29 @@
+
+.perspective-1000[data-v-8844e4f8] {
+  perspective: 1000px;
+}
+.preserve-3d[data-v-8844e4f8] {
+  transform-style: preserve-3d;
+}
+.backface-hidden[data-v-8844e4f8] {
+  backface-visibility: hidden;
+}
+.rotate-y-180[data-v-8844e4f8] {
+  transform: rotateY(180deg);
+}
+.animate-spin-slow[data-v-8844e4f8] {
+  animation: spin-8844e4f8 3s linear infinite;
+}
+@keyframes spin-8844e4f8 {
+from { transform: rotate(0deg);
+}
+to { transform: rotate(360deg);
+}
+}
+.custom-scrollbar[data-v-8844e4f8]::-webkit-scrollbar {
+  width: 3px;
+}
+.custom-scrollbar[data-v-8844e4f8]::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}

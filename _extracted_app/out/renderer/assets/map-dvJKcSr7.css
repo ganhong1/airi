@@ -1,0 +1,78 @@
+
+.map-surface[data-v-622737ae] {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.18), transparent 45%),
+    radial-gradient(circle at 80% 10%, rgba(34, 197, 94, 0.12), transparent 40%),
+    radial-gradient(circle at 20% 90%, rgba(14, 165, 233, 0.2), transparent 40%),
+    linear-gradient(135deg, rgba(15, 23, 42, 0.85), rgba(2, 6, 23, 0.95));
+}
+.map-grid[data-v-622737ae] {
+  position: absolute;
+  inset: -20% 0 0 -20%;
+  background-image:
+    linear-gradient(90deg, rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+  background-size: 18px 18px;
+  opacity: 0.4;
+  transform: rotate(-6deg);
+}
+.map-glow[data-v-622737ae] {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 60% 40%, rgba(59, 130, 246, 0.2), transparent 55%);
+  mix-blend-mode: screen;
+  opacity: 0.8;
+}
+.map-route[data-v-622737ae] {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map-route-shadow[data-v-622737ae] {
+  stroke: rgba(15, 23, 42, 0.7);
+  stroke-width: 3.2;
+}
+.map-route-core[data-v-622737ae] {
+  stroke: var(--map-accent, #38bdf8);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 2;
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.35));
+}
+.map-stop[data-v-622737ae] {
+  fill: rgba(248, 250, 252, 0.85);
+  opacity: 0.9;
+}
+.map-marker[data-v-622737ae] {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  color: #0f172a;
+}
+.map-marker--origin[data-v-622737ae] {
+  background: rgba(226, 232, 240, 0.9);
+  box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.15);
+}
+.map-marker--destination[data-v-622737ae] {
+  background: var(--map-accent, #38bdf8);
+  color: #0f172a;
+  box-shadow:
+    0 0 0 4px rgba(56, 189, 248, 0.2),
+    0 0 16px rgba(56, 189, 248, 0.45);
+  animation: map-pulse-622737ae 2.4s ease-in-out infinite;
+}
+@keyframes map-pulse-622737ae {
+0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+}
+50% {
+    transform: translate(-50%, -50%) scale(1.08);
+}
+}

@@ -1,0 +1,15 @@
+
+.flux-progress-bar[data-v-5980a982] {
+  width: 100%;
+  animation: flux-progress-bar-grow-5980a982 1s cubic-bezier(0.4, 0, 0.2, 1) 0.5s forwards;
+}
+@keyframes flux-progress-bar-grow-5980a982 {
+0% {
+    width: 100%;
+    opacity: 0.5;
+}
+100% {
+    width: var(--v75c76dfc);
+    opacity: 1;
+}
+}

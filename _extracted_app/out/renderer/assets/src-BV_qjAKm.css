@@ -1,0 +1,15 @@
+
+.fade-side-pops-in-enter-active[data-v-41e3bd72],
+.fade-side-pops-in-leave-active[data-v-41e3bd72] {
+  transition: all 0.2s ease-in-out;
+}
+.fade-side-pops-in-enter-from[data-v-41e3bd72],
+.fade-side-pops-in-leave-to[data-v-41e3bd72] {
+  opacity: 0;
+  transform: translateX(-100%) scale(0.8);
+}
+.fade-side-pops-in-enter-to[data-v-41e3bd72],
+.fade-side-pops-in-leave-from[data-v-41e3bd72] {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}

@@ -1,0 +1,12 @@
+
+.heading-backdrop[data-v-7d850c7f] {
+  mask-image: radial-gradient(200% 150% at top left, black 20%, transparent 30%);
+  -webkit-mask-image: radial-gradient(200% 150% at top left, black 20%, transparent 30%);
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-position: top left;
+  -webkit-mask-position: top left;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  backdrop-filter: blur(12px);
+}
