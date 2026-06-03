@@ -703,7 +703,8 @@ var useSpeechStore = defineStore("speech", () => {
 		return await generateSpeech({
 			...provider.speech(model, { ...providerConfig }),
 			input,
-			voice
+			voice,
+			speed: providerConfig.speed,
 		});
 	}
 	function generateSSML(text, voice, providerConfig) {
