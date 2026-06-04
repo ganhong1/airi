@@ -66,6 +66,10 @@ var OPFSCache = class OPFSCache {
 			const dirHandle = await (await navigator.storage.getDirectory()).getDirectoryHandle(key, { create: false });
 			console.debug(`[OPFS] Cache hit for ${key}`);
 			const meta = await OPFSCache.readMeta(dirHandle);
+			if (!meta?.version) {
+				console.debug(`[OPFS] Cache for ${key} is outdated (no version), invalidating`);
+				return null;
+			}
 			if (meta?.sourceUrl && meta.sourceUrl !== sourceUrl) {
 				console.debug(`[OPFS] Cache mismatch for ${key}, source url changed`);
 				return null;
@@ -94,7 +98,7 @@ var OPFSCache = class OPFSCache {
 				}
 			}
 			await Promise.all(writePromises);
-			if (sourceUrl) await OPFSCache.writeFile(dirHandle, "__meta.json", JSON.stringify({ sourceUrl }));
+			if (sourceUrl) await OPFSCache.writeFile(dirHandle, "__meta.json", JSON.stringify({ sourceUrl, version: 1 }));
 			console.debug(`[OPFS] Saved to cache`);
 		} catch (e) {
 			console.error("[OPFS] Failed to save to cache:", e);

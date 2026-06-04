@@ -9027,6 +9027,7 @@ var useChatOrchestratorStore = defineStore("chat-orchestrator", () => {
 					}
 				},
 				onSpecial: async (special) => {
+					console.log('[emo-dbg] marker onSpecial:', JSON.stringify(special));
 					if (shouldAbort()) return;
 					await hooks.emitTokenSpecialHooks(special, streamingMessageContext);
 				},
@@ -9150,6 +9151,7 @@ var useChatOrchestratorStore = defineStore("chat-orchestrator", () => {
 									llmSpan.addEvent(IOEvents.LLMFirstToken, { [IOAttributes.LLM_TTFT]: performance.now() - llmRequestTs });
 								}
 								fullText += event.text;
+								console.log('[emo-raw] text-delta chunk:', JSON.stringify(event.text));
 								await parser.consume(event.text);
 								break;
 							case "reasoning-delta": {

@@ -22,7 +22,7 @@ var openai_compatible_audio_speech_vue_vue_type_script_setup_true_lang_default =
 		const { providers } = storeToRefs(providersStore);
 		const { t } = useI18n();
 		const defaultVoiceSettings = { speed: 1 };
-		const speed = ref(providers.value[providerId]?.speed ?? providers.value[providerId]?.voiceSettings?.speed ?? defaultVoiceSettings.speed);
+		const speed = ref(providers.value[providerId]?.voiceSettings?.speed || providers.value[providerId]?.speed || defaultVoiceSettings.speed);
 		const model = computed({
 			get: () => {
 				return providers.value[providerId]?.model ?? "";
@@ -44,7 +44,7 @@ var openai_compatible_audio_speech_vue_vue_type_script_setup_true_lang_default =
 		watch(() => providers.value[providerId], (newConfig) => {
 			if (newConfig) {
 				const config = newConfig;
-				const newSpeed = config.speed ?? config.voiceSettings?.speed ?? defaultVoiceSettings.speed;
+				const newSpeed = config.voiceSettings?.speed || config.speed || defaultVoiceSettings.speed;
 				if (Math.abs(speed.value - newSpeed) > .001) speed.value = newSpeed;
 				if (config.model == null && model.value !== defaultModel) model.value = defaultModel;
 				if (config.voice == null && voice.value !== defaultVoice) voice.value = defaultVoice;

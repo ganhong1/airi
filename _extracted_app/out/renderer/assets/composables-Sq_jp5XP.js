@@ -293,48 +293,41 @@ function useEmotionsMessageQueue(emotionsQueue) {
 		if (typeof value !== "number" || Number.isNaN(value)) return 1;
 		return Math.min(1, Math.max(0, value));
 	};
-	function parseActEmotion(content) {
-		const match = /<\|ACT\s*(?::\s*)?(\{[\s\S]*\})\|>/i.exec(content);
-		if (!match) return {
-			ok: false,
-			emotion: null
-		};
-		const payloadText = match[1];
-		try {
-			const emotion = JSON.parse(payloadText)?.emotion;
-			if (typeof emotion === "string") {
-				const normalized = normalizeEmotionName(emotion);
-				if (normalized) return {
-					ok: true,
-					emotion: {
-						name: normalized,
-						intensity: 1
+		function parseActEmotion(content) {
+		if (!content || typeof content !== "string") return { ok: false, emotion: null };
+		// JSON format: <|ACT:{"emotion":"happy"}|>
+		var jsonMatch = /<\|ACT\s*(?::\s*)?(\{[\s\S]*\})\|>/i.exec(content);
+		if (jsonMatch) {
+			var payloadText = jsonMatch[1];
+			try {
+				var emotion = JSON.parse(payloadText)?.emotion;
+				if (typeof emotion === "string") {
+					var normalized = normalizeEmotionName(emotion);
+					if (normalized) return { ok: true, emotion: { name: normalized, intensity: 1 } };
+				} else if (emotion && typeof emotion === "object" && !Array.isArray(emotion)) {
+					if ("name" in emotion && typeof emotion.name === "string") {
+						var normalized2 = normalizeEmotionName(emotion.name);
+						if (normalized2) return { ok: true, emotion: { name: normalized2, intensity: normalizeIntensity(emotion.intensity) } };
 					}
-				};
-			} else if (emotion && typeof emotion === "object" && !Array.isArray(emotion)) {
-				if ("name" in emotion && typeof emotion.name === "string") {
-					const normalized = normalizeEmotionName(emotion.name);
-					if (normalized) return {
-						ok: true,
-						emotion: {
-							name: normalized,
-							intensity: normalizeIntensity(emotion.intensity)
-						}
-					};
 				}
+			} catch (e) {
+				console.warn("[parseActEmotion] JSON parse failed: " + payloadText, e);
 			}
-		} catch (e) {
-			console.warn(`[parseActEmotion] Failed to parse ACT payload JSON: "${payloadText}"`, e);
 		}
-		return {
-			ok: false,
-			emotion: null
-		};
+		// Legacy format: <|ACT:"emotion":"happy"|>
+		var legacyMatch = /<\|ACT\s*(?::\s*)?\"emotion\"\s*:\s*\"([^\"]+)\"[^|]*\|>/i.exec(content);
+		if (legacyMatch) {
+			var normalized3 = normalizeEmotionName(legacyMatch[1]);
+			if (normalized3) return { ok: true, emotion: { name: normalized3, intensity: 1 } };
+		}
+		return { ok: false, emotion: null };
 	}
 	return createQueue({ handlers: [async (ctx) => {
+		console.log('[emo-dbg] queue ctx.data:', JSON.stringify(ctx.data));
 		const actParsed = parseActEmotion(ctx.data);
-		if (actParsed.ok && actParsed.emotion) {
-			ctx.emit("emotion", actParsed.emotion);
+		console.log('[emo-dbg] parseAct ok:', JSON.stringify(actParsed.emotion));
+			if (actParsed.ok && actParsed.emotion) {
+				ctx.emit("emotion", actParsed.emotion);
 			emotionsQueue.enqueue(actParsed.emotion);
 		}
 	}] });

@@ -703,6 +703,9 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 		const { scale, position, modelParameters, currentMotion } = storeToRefs(live2d);
 		const expressionStore = useExpressionStore();
 		const { expressions, expressionGroups } = storeToRefs(expressionStore);
+		// Populate expression data from localStorage when Pinia store is empty (cross-context fallback)
+		watch(expressionGroups, function(val) { if (val && val.size === 0) { try { var raw = localStorage.getItem("__AIRI_EXPR_DATA"); if (raw) { var data = JSON.parse(raw); var gs = expressionStore.expressionGroups; var es = expressionStore.expressions; var gList = data.groups || []; for (var i = 0; i < gList.length; i++) { var g = gList[i]; gs.set(g.name, {name:g.name, parameters:g.params||[]}); } var eList = data.entries || []; for (var j = 0; j < eList.length; j++) { var _ej = eList[j]; var _ejName = typeof _ej === "string" ? _ej : (_ej.name || _ej.parameterId); es.set(_ejName, typeof _ej === "string" ? {name:_ejName} : {name:_ejName,parameterId:_ej.parameterId,blend:_ej.blend,modelDefault:_ej.modelDefault,defaultValue:_ej.defaultValue,targetValue:_ej.targetValue,currentValue:_ej.modelDefault}); } } } catch(e) {} } }, { immediate: true });window.addEventListener("storage",function(e){if(e.key==="__AIRI_EXPR_DATA"){var xs=useExpressionStore();var gs=xs.expressionGroups;var es=xs.expressions;gs.clear();es.clear();try{if(e.newValue){var d=JSON.parse(e.newValue);var gL=d.groups||[];for(var i=0;i<gL.length;i++){var g=gL[i];gs.set(g.name,{name:g.name,parameters:g.params||[]})}var eL=d.entries||[];for(var j=0;j<eL.length;j++){var _ejj=eL[j];var _ejjName=typeof _ejj==="string"?_ejj:(_ejj.name||_ejj.parameterId);es.set(_ejjName,typeof _ejj==="string"?{name:_ejjName}:{name:_ejjName,parameterId:_ejj.parameterId,blend:_ejj.blend,modelDefault:_ejj.modelDefault,defaultValue:_ejj.defaultValue,targetValue:_ejj.targetValue,currentValue:_ejj.modelDefault})}}}catch(err){}}})
+
 		/**
 		* Check if an expression group is currently active.
 		* Only considers non-zero exp3 params (zero-valued params are "reset" instructions).
@@ -767,6 +770,122 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 		function resetToDefaultParameters() {
 			modelParameters.value = { ...defaultModelParameters };
 		}
+		// --- Emotion Mapping Registry State ---
+		const emotionRouteForm = ref({});
+		const durationOptions = [
+			{ value: 1, label: "1s" },
+			{ value: 2, label: "2s" },
+			{ value: 3, label: "3s" },
+			{ value: 5, label: "5s" },
+			{ value: 10, label: "10s" }
+		];
+		const _motionOpts = ref([{ value: null, label: "None" }]);
+		watch(function() { return live2d.availableMotions; }, function(motions) {
+			var seen = new Set();
+			var opts = [{ value: null, label: "None" }];
+			var list = motions || [];
+			for (var i = 0; i < list.length; i++) {
+				var m = list[i];
+				if (!seen.has(m.motionName)) {
+					seen.add(m.motionName);
+					opts.push({ value: m.motionName + "|" + (m.motionIndex != null ? m.motionIndex : 0), label: m.motionName });
+				}
+			}
+			_motionOpts.value = opts;
+		}, { immediate: true });
+		const motionSelectOptions = computed(function() { return _motionOpts.value; });
+		const _exprOpts = ref([{ value: null, label: "None" }]);
+		watch(function() {
+			var seen = new Set();
+			var opts = [{ value: null, label: "None" }];
+			var groups = expressionGroups.value;
+			if (groups && groups.size > 0) {
+				groups.forEach(function(_val, key) {
+					seen.add(key);
+					opts.push({ value: key, label: key + " (group)" });
+				});
+			}
+			var entries = expressions.value;
+			if (entries && entries.size > 0) {
+				entries.forEach(function(_val, key) {
+					if (!seen.has(key)) {
+						seen.add(key);
+						opts.push({ value: key, label: key });
+					}
+				});
+			}
+			// Fallback: read from localStorage when Pinia store is empty (cross-context)
+			if (opts.length <= 1) { try { var raw = localStorage.getItem("__AIRI_EXPR_DATA"); if (raw) { var data = JSON.parse(raw); var gs = data.groups || []; var es = data.entries || []; for (var gi = 0; gi < gs.length; gi++) { var gn = typeof gs[gi] === "string" ? gs[gi] : gs[gi].name; if (!seen.has(gn)) { seen.add(gn); opts.push({ value: gn, label: gn + " (group)" }); } } for (var ei = 0; ei < es.length; ei++) { var en = typeof es[ei] === "string" ? es[ei] : (es[ei].name || es[ei].parameterId); if (!seen.has(en)) { seen.add(en); opts.push({ value: en, label: en }); } } } } catch(e) {} }
+			return opts;
+		}, function(v) { _exprOpts.value = v; }, { immediate: true, deep: true });
+		const expressionSelectOptions = computed(function() { return _exprOpts.value; });
+		function loadEmotionRoutes() {
+			var mid = useSettings().stageModelSelected;
+			if (!mid) { emotionRouteForm.value = {}; return; }
+			var entry = live2d.emotionMapRegistry[mid];
+			emotionRouteForm.value = (entry && entry.routes) ? JSON.parse(JSON.stringify(entry.routes)) : {};
+		}
+		function saveEmotionRoute(emotion) {
+			var mid = useSettings().stageModelSelected;
+			if (!mid) return;
+			var slot = emotionRouteForm.value[emotion];
+			if (!slot) return;
+			var reg = live2d.emotionMapRegistry;
+			var displayName = (useSettings().stageModelSelectedDisplayModel && useSettings().stageModelSelectedDisplayModel.name) || mid;
+			if (!reg[mid]) reg[mid] = { name: displayName, routes: {} };
+			reg[mid].routes[emotion] = JSON.parse(JSON.stringify(slot));
+		}
+		function removeEmotionRoute(emotion) {
+			var mid = useSettings().stageModelSelected;
+			if (!mid || !live2d.emotionMapRegistry[mid]) return;
+			delete live2d.emotionMapRegistry[mid].routes[emotion];
+			delete emotionRouteForm.value[emotion];
+			emotionRouteForm.value = JSON.parse(JSON.stringify(emotionRouteForm.value));
+		}
+		function resetEmotionRoutes() {
+			var mid = useSettings().stageModelSelected;
+			if (!mid || !live2d.DEFAULT_EMOTION_MAP) return;
+			var reg = live2d.emotionMapRegistry;
+			var displayName = (useSettings().stageModelSelectedDisplayModel && useSettings().stageModelSelectedDisplayModel.name) || mid;
+			reg[mid] = { name: displayName, routes: JSON.parse(JSON.stringify(live2d.DEFAULT_EMOTION_MAP)) };
+			emotionRouteForm.value = JSON.parse(JSON.stringify(reg[mid].routes));
+		}
+		function previewEmotion(emotion) {
+			var slot = emotionRouteForm.value[emotion];
+			if (!slot) { return; }
+			if (slot.expression && slot.expression.target) {
+				var intensity = slot.expression.intensity != null ? slot.expression.intensity : 1;
+				useExpressionStore().set(slot.expression.target, intensity, 2);
+			}
+			if (slot.motion && slot.motion.group) {
+				var idx = slot.motion.index != null ? slot.motion.index : 0;
+				live2d.currentMotion = { group: slot.motion.group, index: idx };
+			}
+		}
+		function updateEmotionRouteForm(emotion, field, value) {
+			var form = JSON.parse(JSON.stringify(emotionRouteForm.value));
+			if (!form[emotion]) form[emotion] = { concurrent: false };
+			if (field === "motionGroup") {
+				if (value) {
+					var parts = String(value).split("|");
+					form[emotion].motion = { group: parts[0], index: parseInt(parts[1]) || 0 };
+				} else { delete form[emotion].motion; }
+			} else if (field === "expressionTarget") {
+				if (value) {
+					var defs = live2d.globalEmotionDefaults;
+					form[emotion].expression = { target: value, intensity: defs ? defs.intensity : 1, duration: defs ? defs.duration : 3 };
+				} else { delete form[emotion].expression; }
+			} else if (field === "intensity") {
+				if (form[emotion].expression) form[emotion].expression.intensity = value;
+			} else if (field === "duration") {
+				if (form[emotion].expression) form[emotion].expression.duration = value;
+			} else if (field === "concurrent") {
+				form[emotion].concurrent = value;
+			}
+			emotionRouteForm.value = form;
+		}
+		watch(function() { return useSettings().stageModelSelected; }, function() { loadEmotionRoutes(); }, { immediate: true });
+
 		const clearingCache = ref(false);
 		async function clearModelCache() {
 			clearingCache.value = true;
@@ -1596,7 +1715,129 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 						})])
 					], 64))]),
 					_: 1
-				})
+				}),
+				createVNode(unref(section_default), {
+					title: "Emotion Mapping Registry",
+					icon: "i-solar:emoji-funny-square-bold-duotone",
+					class: normalizeClass([
+						"rounded-xl",
+						"bg-white/80  dark:bg-black/75",
+						"backdrop-blur-lg"
+					]),
+					size: "sm",
+					expand: true
+				}, {
+					default: withCtx(function() { return [
+						createBaseVNode("div", { class: "flex flex-col gap-2 mb-4" }, [
+							createBaseVNode("span", { class: "text-xs font-semibold text-neutral-500" }, "Global Defaults"),
+							createBaseVNode("div", { class: "flex items-center gap-4" }, [
+								createVNode(unref(field_range_default), {
+									modelValue: unref(live2d).globalEmotionDefaults ? unref(live2d).globalEmotionDefaults.intensity : 1,
+									"onUpdate:modelValue": function($event) { var gd = unref(live2d).globalEmotionDefaults; if (gd) gd.intensity = $event; },
+									min: 0, max: 2, step: 0.1,
+									label: "Default Intensity"
+								}, null, 8, ["modelValue"]),
+								createVNode(unref(field_combobox_select_default), {
+									modelValue: unref(live2d).globalEmotionDefaults ? unref(live2d).globalEmotionDefaults.duration : 3,
+									"onUpdate:modelValue": function($event) { var gd = unref(live2d).globalEmotionDefaults; if (gd) gd.duration = $event; },
+									options: durationOptions,
+									label: "Default Duration",
+									"select-class": ["w-16"],
+									"content-min-width": 120
+								}, null, 8, ["modelValue", "options"])
+							])
+						]),
+						createVNode(unref(button_default), {
+							variant: "secondary",
+							onClick: resetEmotionRoutes,
+							class: "mb-3"
+						}, {
+							default: withCtx(function() { return [ createTextVNode(" Reset to Defaults ") ]; }),
+							_: 1
+						}),
+						(openBlock(true), createElementBlock(Fragment, null, renderList(["happy", "sad", "angry", "think", "surprised", "awkward", "question", "curious", "neutral"], function(emotion) {
+							var route = emotionRouteForm.value[emotion] || {};
+							return (openBlock(), createElementBlock("div", {
+								key: emotion,
+								class: "flex items-center gap-2 py-1 border-b border-neutral-100 dark:border-neutral-800 last:border-0 flex-wrap"
+							}, [
+								createBaseVNode("span", { class: "text-xs font-medium w-16 shrink-0 text-neutral-600 capitalize" }, emotion),
+								createVNode(unref(field_combobox_select_default), {
+									modelValue: route.motion ? route.motion.group + "|" + (route.motion.index || 0) : null,
+									"onUpdate:modelValue": function($event) { updateEmotionRouteForm(emotion, "motionGroup", $event); },
+									options: unref(motionSelectOptions),
+									placeholder: "Motion",
+									"select-class": ["w-20"],
+									"content-min-width": 160
+								}, null, 8, ["modelValue", "options"]),
+								createVNode(unref(field_combobox_select_default), {
+									modelValue: route.expression ? route.expression.target : null,
+									"onUpdate:modelValue": function($event) { updateEmotionRouteForm(emotion, "expressionTarget", $event); },
+									options: unref(expressionSelectOptions),
+									placeholder: "Expr",
+									"select-class": ["w-20"],
+									"content-min-width": 160
+								}, null, 8, ["modelValue", "options"]),
+								createVNode(unref(field_range_default), {
+									modelValue: (route.expression && route.expression.intensity != null) ? route.expression.intensity : 1,
+									"onUpdate:modelValue": function($event) { updateEmotionRouteForm(emotion, "intensity", $event); },
+									min: 0, max: 2, step: 0.1,
+									label: ""
+								}, null, 8, ["modelValue"]),
+								createVNode(unref(field_combobox_select_default), {
+									modelValue: (route.expression && route.expression.duration != null) ? route.expression.duration : 3,
+									"onUpdate:modelValue": function($event) { updateEmotionRouteForm(emotion, "duration", $event); },
+									options: durationOptions,
+									placeholder: "Dur",
+									"select-class": ["w-16"],
+									"content-min-width": 100
+								}, null, 8, ["modelValue", "options"]),
+								createVNode(unref(checkbox_default), {
+									modelValue: route.concurrent || false,
+									"onUpdate:modelValue": function($event) { updateEmotionRouteForm(emotion, "concurrent", $event); },
+									title: "C"
+								}, null, 8, ["modelValue"]),
+								createVNode(unref(button_default), {
+									size: "xs",
+									onClick: function() { previewEmotion(emotion); }
+								}, {
+									default: withCtx(function() { return [ createTextVNode(" Test ") ]; }),
+									_: 1
+								}),
+								createVNode(unref(button_default), {
+									size: "xs",
+									variant: "secondary",
+									onClick: function() { saveEmotionRoute(emotion); }
+								}, {
+									default: withCtx(function() { return [ createTextVNode(" Save ") ]; }),
+									_: 1
+								})
+							]));
+						}), 128)),
+						createVNode(unref(button_default), {
+							variant: "ghost",
+							size: "sm",
+							onClick: function() {
+								var gd = unref(live2d).globalEmotionDefaults || { intensity: 1, duration: 3 };
+								var form = JSON.parse(JSON.stringify(emotionRouteForm.value));
+								for (var e in form) {
+									if (!form.hasOwnProperty(e)) continue;
+									if (form[e].expression) {
+										form[e].expression.intensity = gd.intensity;
+										form[e].expression.duration = gd.duration;
+									}
+								}
+								emotionRouteForm.value = form;
+							},
+							class: "mt-2"
+						}, {
+							default: withCtx(function() { return [ createTextVNode(" Apply Global Defaults to All ") ]; }),
+							_: 1
+						})
+					]; }),
+					_: 1
+				}),
+
 			], 64);
 		};
 	}

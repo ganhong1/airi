@@ -37,7 +37,7 @@ import { t as useChatSyncStore } from "./chat-sync-CzMtNANR.js";
 import { n as ThreeScene_default, r as useModelStore, t as useThreeSceneIsTransparentAtPoint } from "./src-DqY8Uw6a.js";
 import { i as E$1, n as animations } from "./vrm-preview-DVoqjY2b.js";
 import { n as createEmptyModelSettingsRuntimeSnapshot, r as resolveComponentStateToRuntimePhase, t as modelSettingsRuntimeSnapshotChannelName } from "./model-settings-runtime-pWwEL5Su.js";
-import { r as useLive2d, t as Live2D_default } from "./src-mEK1UAhH.js";
+import { i as useExpressionStore, r as useLive2d, t as Live2D_default } from "./src-mEK1UAhH.js";
 import { t as getImportUrlBundles } from "./import-url-browser-CAOgOykK.js";
 import { t as useVAD } from "./vad-Dmo1KtOV.js";
 import { t as useControlsIslandStore } from "./controls-island-dmWyDWeg.js";
@@ -22451,7 +22451,41 @@ var Stage_default = /* @__PURE__ */ defineComponent({
 				const value = EMOTION_VRMExpressionName_value[ctx.data.name];
 				if (!value) return;
 				await vrmViewerRef.value.setExpression(value, ctx.data.intensity);
-			} else if (stageModelRenderer.value === "live2d") currentMotion.value = { group: EMOTION_EmotionMotionName_value[ctx.data.name] };
+			} else if (stageModelRenderer.value === "live2d") {
+				console.log('[emo] handler called:', JSON.stringify(ctx.data));
+				const live2d = useLive2d();
+				console.log('[emo] supportsNative:', live2d.supportsNativeEmotionMotions);
+				if (live2d.supportsNativeEmotionMotions) {
+					const nativeGroup = EMOTION_EmotionMotionName_value[ctx.data.name];
+					console.log('[emo] native group:', nativeGroup);
+					currentMotion.value = { group: nativeGroup };
+					return;
+				}
+				const modelId = stageModelSelected.value;
+				console.log('[emo] modelId:', modelId);
+				const registry = live2d.emotionMapRegistry;
+				const entry = (modelId && registry && typeof registry === "object") ? registry[modelId] : void 0;
+				const route = (entry && entry.routes) ? entry.routes[ctx.data.name] : void 0;
+				const fallback = !route ? live2d.DEFAULT_EMOTION_MAP[ctx.data.name] : void 0;
+				const effective = route || fallback;
+				console.log('[emo] effective route:', JSON.stringify(effective));
+				if (!effective) { console.log('[emo] no route for:', ctx.data.name); return; }
+				if (effective.concurrent && effective.motion && effective.expression) {
+					const intensity = (effective.expression.intensity ?? 1) * (ctx.data.intensity ?? 1);
+					const duration = effective.expression.duration ?? 3;
+					useExpressionStore().set(effective.expression.target, intensity, duration);
+					currentMotion.value = { group: effective.motion.group, index: effective.motion.index ?? 0 };
+					console.log('[emo] concurrent: motion+expression');
+				} else if (effective.motion) {
+					console.log('[emo] motion:', effective.motion.group);
+					currentMotion.value = { group: effective.motion.group, index: effective.motion.index ?? 0 };
+				} else if (effective.expression) {
+					const intensity = (effective.expression.intensity ?? 1) * (ctx.data.intensity ?? 1);
+					const duration = effective.expression.duration ?? 3;
+					console.log('[emo] expressionStore.set:', effective.expression.target, intensity);
+					useExpressionStore().set(effective.expression.target, intensity, duration);
+				}
+			};
 		}] }));
 		emotionMessageContentQueue.onHandlerEvent("emotion", (emotion) => {
 			console.debug("emotion detected", emotion);
@@ -22461,6 +22495,7 @@ var Stage_default = /* @__PURE__ */ defineComponent({
 			console.debug("delay detected", delay);
 		});
 		function playSpecialToken(special) {
+			console.log('[emo-dbg] playSpecialToken:', special);
 			delaysQueue.enqueue(special);
 			emotionMessageContentQueue.enqueue(special);
 		}
@@ -22573,8 +22608,7 @@ var Stage_default = /* @__PURE__ */ defineComponent({
 					const res = await generateSpeech({
 						...provider.speech(model, providerConfig),
 						input,
-						voice: voice.id,
-						speed: providerConfig.speed,
+						voice: voice.id
 					});
 					if (signal.aborted || !res || res.byteLength === 0) return null;
 					return await audioContext.decodeAudioData(res);
@@ -22588,6 +22622,7 @@ var Stage_default = /* @__PURE__ */ defineComponent({
 		useIOTraceBridge(speechPipeline);
 		speechRuntimeStore.registerHost(speechPipeline);
 		speechPipeline.on("onSpecial", (segment) => {
+				console.log('[emo-dbg] sp onSpecial:', JSON.stringify(segment.special));
 			if (segment.special) playSpecialToken(segment.special);
 		});
 		playbackManager.onEnd(({ item }) => {
@@ -22703,6 +22738,7 @@ var Stage_default = /* @__PURE__ */ defineComponent({
 			currentChatIntent?.writeLiteral(literal);
 		}));
 		chatHookCleanups.push(onTokenSpecial(async (special) => {
+			console.log('[emo-dbg] onTokenSpecial hook:', special);
 			currentChatIntent?.writeSpecial(special);
 		}));
 		chatHookCleanups.push(onStreamEnd(async () => {

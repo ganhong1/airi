@@ -19264,7 +19264,7 @@ var jsonToSettings = (context, next) => __async(void 0, null, function* () {
 		const runtime = Live2DFactory.findRuntime(context.source);
 		if (runtime) {
 			const settings = runtime.createModelSettings(context.source);
-			context.settings = settings;
+			if (Array.isArray(context.source)) { for (var _fi = 0; _fi < context.source.length; _fi++) { var _f = context.source[_fi]; var _fp = _f.webkitRelativePath || _f.name; if (_fp && _fp.endsWith(".exp3.json") && !_fp.endsWith("items_pinned_to_model.json")) { if (!settings.expressions) settings.expressions = []; var _found = false; for (var _ei = 0; _ei < settings.expressions.length; _ei++) { if (settings.expressions[_ei].File === _fp) { _found = true; break; } } if (!_found) { var _nm = _fp.replace(/.exp3.json$/i, "").split("/").pop(); settings.expressions.push({ Name: _nm, File: _fp }); } } } }context.settings = settings;
 			context.live2dModel.emit("settingsLoaded", settings);
 			return next();
 		}
@@ -19727,6 +19727,7 @@ FileLoader.factory = (context, next) => __async(void 0, null, function* () {
 		let settings = files.settings;
 		if (!settings) settings = yield _FileLoader.createSettings(files);
 		else if (!settings._objectURL) throw new Error("\"_objectURL\" must be specified in ModelSettings");
+		if (!settings.expressions || settings.expressions.length === 0) { for (var _fi2 = 0; _fi2 < files.length; _fi2++) { var _f2 = files[_fi2]; var _fp2 = _f2.webkitRelativePath || _f2.name; if (_fp2 && _fp2.endsWith(".exp3.json") && !_fp2.endsWith("items_pinned_to_model.json")) { if (!settings.expressions) settings.expressions = []; var _found2 = false; for (var _ei2 = 0; _ei2 < settings.expressions.length; _ei2++) { if (settings.expressions[_ei2].File === _fp2) { _found2 = true; break; } } if (!_found2) { var _nm2 = _fp2.replace(/.exp3.json$/i, "").split("/").pop(); settings.expressions.push({ Name: _nm2, File: _fp2 }); } } } }
 		settings.validateFiles(files.map((file) => encodeURI(file.webkitRelativePath)));
 		yield _FileLoader.upload(files, settings);
 		settings.resolveURL = function(url2) {
@@ -19822,7 +19823,7 @@ ZipLoader.factory = (context, next) => __async(void 0, null, function* () {
 	if (zipBlob) {
 		if (!zipBlob.size) throw new Error("Empty zip file");
 		const reader = yield _ZipLoader.zipReader(zipBlob, sourceURL);
-		if (!settings) settings = yield _ZipLoader.createSettings(reader);
+		if (!settings) settings = yield _ZipLoader.createSettings(reader);try{var _allPaths=yield _ZipLoader.getFilePaths(reader);var _expPaths=_allPaths.filter(function(p){return p.endsWith(".exp3.json")&&!p.endsWith("items_pinned_to_model.json")});if(_expPaths.length>0&&(!settings.expressions||settings.expressions.length===0)){settings.expressions=_expPaths.map(function(p){var nm=p.replace(/.exp3.json$/i,"").split("/").pop();return{Name:nm,File:p}})}}catch(e){}
 		settings._objectURL = _ZipLoader.ZIP_PROTOCOL + _ZipLoader.uid + "/" + settings.url;
 		const files = yield _ZipLoader.unzip(reader, settings);
 		files.settings = settings;

@@ -204,8 +204,7 @@ var speech_vue_vue_type_script_setup_true_lang_default = /* @__PURE__ */ defineC
 				const response = await generateSpeech({
 					...provider.speech(model, providerConfig),
 					input,
-					voice: voice.id,
-					speed: providerConfig.speed,
+					voice: voice.id
 				});
 				audioUrl.value = URL.createObjectURL(new Blob([response]));
 				setTimeout(() => {

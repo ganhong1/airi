@@ -3235,7 +3235,7 @@ var useSettingsLive2d = defineStore("settings-live2d", () => {
 			return false;
 		}
 	});
-	const live2dExpressionEnabled = useLocalStorageManualReset("settings/live2d/expression-enabled", false);
+	const live2dExpressionEnabled = useLocalStorageManualReset("settings/live2d/expression-enabled", true);
 	const live2dShadowEnabled = useLocalStorageManualReset("settings/live2d/shadow-enabled", true);
 	const live2dMaxFps = useLocalStorageManualReset("settings/live2d/max-fps", 0);
 	const live2dRenderScale = useLocalStorageManualReset("settings/live2d/render-scale", 2);
