@@ -5116,8 +5116,8 @@ var useExpressionStore = defineStore("live2d-expressions", () => {
 	* Keyed by expression name.
 	*/
 	const expressionGroups = ref(/* @__PURE__ */ new Map());
-
-
+	/** Currently toggled-on group name (for mutual exclusion). */
+	const _activeGroup = ref(null);
 
 	/** LLM exposure mode: 'all' exposes everything, 'none' exposes nothing, 'custom' uses per-group map. */
 	const llmMode = ref("none");
@@ -5149,10 +5149,12 @@ var useExpressionStore = defineStore("live2d-expressions", () => {
 		clearAllTimers();
 		expressions.value.clear();
 		expressionGroups.value.clear();
+		_activeGroup.value = null;
 		modelId.value = id;
+		try { localStorage.removeItem("__AIRI_EXPR_STATE"); } catch(e) {}
 		for (const group of groups) expressionGroups.value.set(group.name, group);
 		for (const entry of parameterEntries) expressions.value.set(entry.name, { ...entry });
-		try { localStorage.setItem("__AIRI_EXPR_DATA", JSON.stringify({ modelId: id, groups: groups.map(function(g) { return {name:g.name,params:g.parameters}; }), entries: Array.from(expressions.value.keys()) })); } catch(e) {}
+		try { localStorage.setItem("__AIRI_EXPR_DATA", JSON.stringify({ modelId: id, groups: groups.map(function(g) { return {name:g.name,params:g.parameters}; }), entries: Array.from(expressions.value.values()).map(function(e) { return {name:e.name,parameterId:e.parameterId,blend:e.blend,modelDefault:e.modelDefault,defaultValue:e.defaultValue,targetValue:e.targetValue}; }) })); } catch(e) {}
 		const persisted = loadPersistedDefaults(id);
 		if (persisted) for (const [name, defaultVal] of Object.entries(persisted)) {
 			const entry = expressions.value.get(name);
@@ -5250,30 +5252,35 @@ var useExpressionStore = defineStore("live2d-expressions", () => {
 	/**
 	* Toggle an expression (flip between default and non-default).
 	*/
-	function toggle(name, duration) {
-		console.log("[DX] toggle called:", name); try { localStorage.setItem("__F2_TOGGLE", name); } catch(e) {}
-		const resolved = resolve(name);
+	function toggle(name, duration, intensity) {
+				const resolved = resolve(name);
 		if (!resolved) return {
 			success: false,
 			error: `Expression or parameter "${name}" not found.`,
 			available: allNames()
 		};
 		if (resolved.kind === "group") {
-			const isActive = resolved.group.parameters.some((p) => {
-				if (p.value === 0) return false;
-				const entry = expressions.value.get(p.parameterId);
-				return entry && entry.currentValue === p.value;
-			});
+			const isActive = _activeGroup.value === name;
 			const states = [];
+			if (!isActive) {
+				// mutual exclusion: reset all entries to defaults before activating
+				for (const [_, entry] of expressions.value.entries()) {
+					applyValue(entry, entry.modelDefault);
+				}
+				_activeGroup.value = name;
+				try { localStorage.setItem("__AIRI_ACTIVE_GROUP", name); } catch(e) {}
+			} else {
+				_activeGroup.value = null;
+				try { localStorage.removeItem("__AIRI_ACTIVE_GROUP"); } catch(e) {}
+			}
 			for (const param of resolved.group.parameters) {
 				const entry = expressions.value.get(param.parameterId);
 				if (entry) {
-					applyValue(entry, isActive ? entry.modelDefault : param.value, duration);
+					applyValue(entry, isActive ? entry.modelDefault : param.value * (intensity != null ? intensity : 1), duration);
 					states.push(toState(entry));
 				}
 			}
 			_pushExprState();
-			try { localStorage.setItem("__AIRI_EXPR_TOGGLE", JSON.stringify({ name: name, groupName: resolved.group.name, isActive: isActive, paramCount: resolved.group.parameters.length, params: resolved.group.parameters.map(function(p) { return {id:p.parameterId,val:p.value,blend:p.blend}; }), pushedState: localStorage.getItem("__AIRI_EXPR_STATE") })); } catch(e) {}
 			return {
 				success: true,
 				state: states
@@ -5290,7 +5297,37 @@ var useExpressionStore = defineStore("live2d-expressions", () => {
 	/**
 	* Save current values as defaults (persisted across restarts).
 	*/
-	function saveDefaults() {
+			function activate(name, duration, intensity) {
+						var resolved = resolve(name);
+			if (!resolved) return { success: false, error: 'Expression or parameter "' + name + '" not found.', available: allNames() };
+			var scale = intensity != null ? intensity : 1;
+			if (resolved.kind === 'group') {
+				for (const [_, entry] of expressions.value.entries()) {
+					applyValue(entry, entry.modelDefault);
+				}
+				_activeGroup.value = name;
+				try { localStorage.setItem('__AIRI_ACTIVE_GROUP', name); } catch(e) {}
+				var states = [];
+				for (const param of resolved.group.parameters) {
+					var entry = expressions.value.get(param.parameterId);
+					if (entry) {
+						applyValue(entry, param.value * scale, duration);
+						states.push(toState(entry));
+					}
+				}
+				_pushExprState();
+				return { success: true, state: states };
+			}
+			var entry = resolved.entry;
+			applyValue(entry, entry.targetValue * scale, duration);
+			_pushExprState();
+			return { success: true, state: toState(entry) };
+		}
+		/**
+		* Save current values as defaults (persisted across restarts).
+		*/
+
+		function saveDefaults() {
 		if (!modelId.value) return {
 			success: false,
 			error: "No model loaded."
@@ -5307,6 +5344,8 @@ var useExpressionStore = defineStore("live2d-expressions", () => {
 	* Reset all expressions to their default values.
 	*/
 	function resetAll() {
+		_activeGroup.value = null;
+		try { localStorage.removeItem("__AIRI_ACTIVE_GROUP"); } catch(e) {}
 		clearAllTimers();
 		const states = [];
 		for (const entry of expressions.value.values()) {
@@ -5367,11 +5406,14 @@ var useExpressionStore = defineStore("live2d-expressions", () => {
 		}
 		try { localStorage.setItem("__AIRI_EXPR_STATE", JSON.stringify(state)); } catch(e) {}
 		try { localStorage.setItem("__AIRI_EXPR_PUSH", JSON.stringify({ ts: state.ts, keys: Object.keys(state.entries), full: state.entries })); } catch(e) {}
+			var _pushKeys = Object.keys(state.entries);
+			if (_pushKeys.length > 0) try { localStorage.setItem("__DX_PUSH_KEYS", JSON.stringify(_pushKeys)); localStorage.setItem("__DX_PUSH_VALS", JSON.stringify(state.entries)); } catch(e) {}
 	}
 	return {
 		expressions,
 		modelId,
 		expressionGroups,
+		_activeGroup,
 		llmMode,
 		llmExposed,
 		registerExpressions,
@@ -5379,6 +5421,7 @@ var useExpressionStore = defineStore("live2d-expressions", () => {
 		set,
 		get,
 		toggle,
+		activate,
 		saveDefaults,
 		resetAll,
 		dispose,
@@ -5976,7 +6019,7 @@ var useLive2d = defineStore("live2d", () => {
 	const motionMap = useLocalStorageManualReset("settings/live2d/motion-map", {});
 	const { position, scale, reset: resetViewControl } = useL2dViewControl();
 	const modelParameters = useLocalStorageManualReset("settings/live2d/parameters", defaultModelParameters);
-	const DEFAULT_EMOTION_MAP = {happy:{expression:{target:"exp_04",intensity:1,duration:3},concurrent:false},sad:{expression:{target:"exp_05",intensity:0.8,duration:3},concurrent:false},angry:{expression:{target:"exp_08",intensity:1.2,duration:3},concurrent:false},think:{expression:{target:"exp_03",intensity:1,duration:3},concurrent:false},surprised:{expression:{target:"exp_07",intensity:1,duration:3},concurrent:false},awkward:{expression:{target:"exp_06",intensity:0.6,duration:3},concurrent:false},neutral:{expression:{target:"exp_01",intensity:0,duration:3},concurrent:false}};
+	var DEFAULT_EMOTION_MAP = {happy:{expression:{target:null,intensity:1,duration:3},concurrent:false},sad:{expression:{target:null,intensity:1,duration:3},concurrent:false},angry:{expression:{target:null,intensity:1,duration:3},concurrent:false},think:{expression:{target:null,intensity:1,duration:3},concurrent:false},surprised:{expression:{target:null,intensity:1,duration:3},concurrent:false},awkward:{expression:{target:null,intensity:1,duration:3},concurrent:false},question:{expression:{target:null,intensity:1,duration:3},concurrent:false},curious:{expression:{target:null,intensity:1,duration:3},concurrent:false},neutral:{expression:{target:null,intensity:1,duration:3},concurrent:false}};
 	const emotionMapRegistry = useLocalStorageManualReset("settings/live2d/emotion-map-registry", () => ({}));
 	const globalEmotionDefaults = useLocalStorageManualReset("settings/live2d/emotion-global-defaults", () => ({intensity: 1, duration: 3}));
 	var _migratedEmotionMap = false;

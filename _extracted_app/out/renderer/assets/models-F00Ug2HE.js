@@ -18,6 +18,7 @@ import { r as useModelStore } from "./src-DqY8Uw6a.js";
 import { n as createEmptyModelSettingsRuntimeSnapshot, t as modelSettingsRuntimeSnapshotChannelName } from "./model-settings-runtime-pWwEL5Su.js";
 import { i as useExpressionStore, n as defaultModelParameters, o as validateLive2DZip, r as useLive2d } from "./src-mEK1UAhH.js";
 import { t as OPFSCache } from "./live2d-opfs-registration-D-NdHuJg.js";
+
 //#region ../../node_modules/.pnpm/reka-ui@2.9.6_vue@3.5.32_typescript@5.9.3_/node_modules/reka-ui/dist/Editable/EditableRoot.js
 var [injectEditableRootContext, provideEditableRootContext] = /* @__PURE__ */ createContext("EditableRoot");
 var EditableRoot_default = /* @__PURE__ */ defineComponent({
@@ -702,7 +703,7 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 		const live2d = useLive2d();
 		const { scale, position, modelParameters, currentMotion } = storeToRefs(live2d);
 		const expressionStore = useExpressionStore();
-		const { expressions, expressionGroups } = storeToRefs(expressionStore);
+		const { expressions, expressionGroups, _activeGroup } = storeToRefs(expressionStore); function _toggleExprGroup(groupName) { expressionStore.toggle(groupName); }
 		// Populate expression data from localStorage when Pinia store is empty (cross-context fallback)
 		watch(expressionGroups, function(val) { if (val && val.size === 0) { try { var raw = localStorage.getItem("__AIRI_EXPR_DATA"); if (raw) { var data = JSON.parse(raw); var gs = expressionStore.expressionGroups; var es = expressionStore.expressions; var gList = data.groups || []; for (var i = 0; i < gList.length; i++) { var g = gList[i]; gs.set(g.name, {name:g.name, parameters:g.params||[]}); } var eList = data.entries || []; for (var j = 0; j < eList.length; j++) { var _ej = eList[j]; var _ejName = typeof _ej === "string" ? _ej : (_ej.name || _ej.parameterId); es.set(_ejName, typeof _ej === "string" ? {name:_ejName} : {name:_ejName,parameterId:_ej.parameterId,blend:_ej.blend,modelDefault:_ej.modelDefault,defaultValue:_ej.defaultValue,targetValue:_ej.targetValue,currentValue:_ej.modelDefault}); } } } catch(e) {} } }, { immediate: true });window.addEventListener("storage",function(e){if(e.key==="__AIRI_EXPR_DATA"){var xs=useExpressionStore();var gs=xs.expressionGroups;var es=xs.expressions;gs.clear();es.clear();try{if(e.newValue){var d=JSON.parse(e.newValue);var gL=d.groups||[];for(var i=0;i<gL.length;i++){var g=gL[i];gs.set(g.name,{name:g.name,parameters:g.params||[]})}var eL=d.entries||[];for(var j=0;j<eL.length;j++){var _ejj=eL[j];var _ejjName=typeof _ejj==="string"?_ejj:(_ejj.name||_ejj.parameterId);es.set(_ejjName,typeof _ejj==="string"?{name:_ejjName}:{name:_ejjName,parameterId:_ejj.parameterId,blend:_ejj.blend,modelDefault:_ejj.modelDefault,defaultValue:_ejj.defaultValue,targetValue:_ejj.targetValue,currentValue:_ejj.modelDefault})}}}catch(err){}}})
 
@@ -711,13 +712,6 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 		* Only considers non-zero exp3 params (zero-valued params are "reset" instructions).
 		* A group is active when at least one of its activation params matches the exp3 value.
 		*/
-		function isGroupActive(group) {
-			return group.parameters.some((p) => {
-				if (p.value === 0) return false;
-				const entry = expressions.value.get(p.parameterId);
-				return entry != null && entry.currentValue === p.value;
-			});
-		}
 		const selectedRuntimeMotion = ref("");
 		const runtimeMotions = ref([]);
 		const canExtractColors = computed(() => props.runtimeSnapshot.canCapturePreview);
@@ -823,7 +817,19 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 			var mid = useSettings().stageModelSelected;
 			if (!mid) { emotionRouteForm.value = {}; return; }
 			var entry = live2d.emotionMapRegistry[mid];
-			emotionRouteForm.value = (entry && entry.routes) ? JSON.parse(JSON.stringify(entry.routes)) : {};
+			if (entry && entry.routes) {
+				emotionRouteForm.value = JSON.parse(JSON.stringify(entry.routes));
+			} else {
+				var routes = JSON.parse(JSON.stringify(live2d.DEFAULT_EMOTION_MAP));
+				var groups = Array.from(expressionStore.expressionGroups.keys());
+				var emotionKeys = Object.keys(routes);
+				for (var i = 0; i < Math.min(emotionKeys.length, groups.length); i++) {
+					routes[emotionKeys[i]].expression.target = groups[i];
+				}
+				var displayName = (useSettings().stageModelSelectedDisplayModel && useSettings().stageModelSelectedDisplayModel.name) || mid;
+				live2d.emotionMapRegistry[mid] = { name: displayName, routes: routes };
+				emotionRouteForm.value = JSON.parse(JSON.stringify(routes));
+			}
 		}
 		function saveEmotionRoute(emotion) {
 			var mid = useSettings().stageModelSelected;
@@ -850,12 +856,18 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 			reg[mid] = { name: displayName, routes: JSON.parse(JSON.stringify(live2d.DEFAULT_EMOTION_MAP)) };
 			emotionRouteForm.value = JSON.parse(JSON.stringify(reg[mid].routes));
 		}
+		var _emotionTimers = {};
 		function previewEmotion(emotion) {
 			var slot = emotionRouteForm.value[emotion];
 			if (!slot) { return; }
 			if (slot.expression && slot.expression.target) {
 				var intensity = slot.expression.intensity != null ? slot.expression.intensity : 1;
-				useExpressionStore().set(slot.expression.target, intensity, 2);
+				var store = useExpressionStore();
+				var target = slot.expression.target;
+				var tid = _emotionTimers[emotion];
+				if (tid) { clearTimeout(tid); delete _emotionTimers[emotion]; store.toggle(target, 0); return; }
+				store.toggle(target, 0, intensity);
+				_emotionTimers[emotion] = 1;
 			}
 			if (slot.motion && slot.motion.group) {
 				var idx = slot.motion.index != null ? slot.motion.index : 0;
@@ -883,7 +895,8 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 				form[emotion].concurrent = value;
 			}
 			emotionRouteForm.value = form;
-		}
+				saveEmotionRoute(emotion);
+			}
 		watch(function() { return useSettings().stageModelSelected; }, function() { loadEmotionRoutes(); }, { immediate: true });
 
 		const clearingCache = ref(false);
@@ -1673,8 +1686,8 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 								"items-center": "",
 								"justify-between": ""
 							}, [createBaseVNode("span", _hoisted_38, toDisplayString(groupName), 1), createVNode(unref(checkbox_default), {
-								"model-value": isGroupActive(group),
-								"onUpdate:modelValue": ($event) => unref(expressionStore).toggle(groupName)
+								"model-value": unref(expressionStore)._activeGroup === groupName,
+								"onUpdate:modelValue": ($event) => _toggleExprGroup(groupName)
 							}, null, 8, ["model-value", "onUpdate:modelValue"])]);
 						}), 128))]),
 						createBaseVNode("div", _hoisted_39, [_cache[122] || (_cache[122] = createBaseVNode("span", {
@@ -1803,14 +1816,6 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 								}, {
 									default: withCtx(function() { return [ createTextVNode(" Test ") ]; }),
 									_: 1
-								}),
-								createVNode(unref(button_default), {
-									size: "xs",
-									variant: "secondary",
-									onClick: function() { saveEmotionRoute(emotion); }
-								}, {
-									default: withCtx(function() { return [ createTextVNode(" Save ") ]; }),
-									_: 1
 								})
 							]));
 						}), 128)),
@@ -1828,6 +1833,13 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 									}
 								}
 								emotionRouteForm.value = form;
+								var _mid = useSettings().stageModelSelected;
+								if (_mid) {
+									var _reg = live2d.emotionMapRegistry;
+									var _dn = (useSettings().stageModelSelectedDisplayModel && useSettings().stageModelSelectedDisplayModel.name) || _mid;
+									if (!_reg[_mid]) _reg[_mid] = { name: _dn, routes: {} };
+									for (var _e in form) { if (form.hasOwnProperty(_e)) _reg[_mid].routes[_e] = JSON.parse(JSON.stringify(form[_e])); }
+								}
 							},
 							class: "mt-2"
 						}, {
