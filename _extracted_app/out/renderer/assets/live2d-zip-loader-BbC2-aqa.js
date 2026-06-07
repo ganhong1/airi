@@ -3109,7 +3109,7 @@ while (n === a[++i] && n === a[++i] && n === a[++i] && n === a[++i] && n === a[+
 //#endregion
 //#region ../../packages/stage-ui-live2d/src/utils/live2d-zip-loader.ts
 var import_jszip_min = /* @__PURE__ */ __toESM(require_jszip_min(), 1);
-ZipLoader.zipReader = (data, _url) => import_jszip_min.default.loadAsync(data);
+ZipLoader.zipReader = (data, _url) => import_jszip_min.default.loadAsync(data,{decodeFileName:function(b){var _u="";var _v=!0;for(var _i=0;_i<b.length;){var _c=b[_i];if(_c<128){_i++}else if((_c&224)===192){if(_i+1>=b.length||(b[_i+1]&192)!==128){_v=!1;break}_i+=2}else if((_c&240)===224){if(_i+2>=b.length||(b[_i+1]&192)!==128||(b[_i+2]&192)!==128){_v=!1;break}_i+=3}else if((_c&248)===240){if(_i+3>=b.length||(b[_i+1]&192)!==128||(b[_i+2]&192)!==128||(b[_i+3]&192)!==128){_v=!1;break}_i+=4}else{_v=!1;break}}if(_v){_u=new TextDecoder("utf-8").decode(b)}var _g="";try{_g=new TextDecoder("gbk").decode(b)}catch(e){}if(_v&&_u===_g)return _u;if(!_v&&!_g){var _r="";for(var _j=0;_j<b.length;_j++)_r+=String.fromCharCode(b[_j]);return _r}if(_v&&!_g)return _u;if(!_v&&_g)return _g;function _cc(s){var _n=0;for(var _k=0;_k<s.length;_k++){var _o=s.charCodeAt(_k);if((_o>=19968&&_o<=40959)||(_o>=13312&&_o<=19903)||(_o>=63744&&_o<=64255))_n++}return _n}var _uc=_cc(_u);var _gc=_cc(_g);if(_gc>_uc)return _g;if(_v)return _u;return _g}});
 var defaultCreateSettings = ZipLoader.createSettings;
 ZipLoader.createSettings = async (reader) => {
 	const filePaths = Object.keys(reader.files);

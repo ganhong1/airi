@@ -19264,7 +19264,7 @@ var jsonToSettings = (context, next) => __async(void 0, null, function* () {
 		const runtime = Live2DFactory.findRuntime(context.source);
 		if (runtime) {
 			const settings = runtime.createModelSettings(context.source);
-			if (Array.isArray(context.source)) { for (var _fi = 0; _fi < context.source.length; _fi++) { var _f = context.source[_fi]; var _fp = _f.webkitRelativePath || _f.name; if (_fp && _fp.endsWith(".exp3.json") && !_fp.endsWith("items_pinned_to_model.json")) { if (!settings.expressions) settings.expressions = []; var _found = false; for (var _ei = 0; _ei < settings.expressions.length; _ei++) { if (settings.expressions[_ei].File === _fp) { _found = true; break; } } if (!_found) { var _nm = _fp.replace(/.exp3.json$/i, "").split("/").pop(); settings.expressions.push({ Name: _nm, File: _fp }); } } } }context.settings = settings;
+			if (Array.isArray(context.source)) { for (var _fi = 0; _fi < context.source.length; _fi++) { var _f = context.source[_fi]; var _fp = _f.webkitRelativePath || _f.name; if (_fp && _fp.endsWith(".exp3.json") && !_fp.endsWith("items_pinned_to_model.json")) { if (!settings.expressions) settings.expressions = []; var _found = false; for (var _ei = 0; _ei < settings.expressions.length; _ei++) { if (settings.expressions[_ei].File === _fp) { _found = true; break; } } if (!_found) { var _nm = _fp.replace(/.exp3.json$/i, "").split("/").pop();try{_nm=decodeURIComponent(_nm)}catch(e){}try{var _x=!1;for(var _i=0;_i<_nm.length;_i++){var _c=_nm.charCodeAt(_i);if(_c>127&&_c<256)_x=!0;else if(_c>255){_x=!1;break}}if(_x){var _a=new Uint8Array(_nm.length);for(_i=0;_i<_nm.length;_i++)_a[_i]=_nm.charCodeAt(_i);_nm=new TextDecoder("shift_jis").decode(_a)}}catch(e2){} settings.expressions.push({ Name: _nm, File: _fp }); } } } }try{if(settings.expressions&&settings.expressions.length>0){var _exprData={modelId:settings.url||"",groups:settings.expressions.map(function(e){return{name:e.Name,params:[]};}),entries:settings.expressions.map(function(e){return{name:e.Name,parameterId:"",blend:"Multiply",modelDefault:0,defaultValue:0,targetValue:1};})};localStorage.setItem("__AIRI_EXPR_DATA",JSON.stringify(_exprData))}}catch(e){}context.settings = settings;
 			context.live2dModel.emit("settingsLoaded", settings);
 			return next();
 		}
@@ -19691,6 +19691,7 @@ var _FileLoader = class {
 				const actualFile = files.find((file) => file.webkitRelativePath === actualPath);
 				if (actualFile) fileMap[definedFile] = URL.createObjectURL(actualFile);
 			}
+			if (settings.expressions) { for (const _expr of settings.expressions) { if (!fileMap[_expr.File]) { const _exprFile = files.find((_f) => (_f.webkitRelativePath || _f.name) === _expr.File); if (_exprFile) fileMap[_expr.File] = URL.createObjectURL(_exprFile); } } }
 			_FileLoader.filesMap[settings._objectURL] = fileMap;
 		});
 	}
@@ -19727,7 +19728,7 @@ FileLoader.factory = (context, next) => __async(void 0, null, function* () {
 		let settings = files.settings;
 		if (!settings) settings = yield _FileLoader.createSettings(files);
 		else if (!settings._objectURL) throw new Error("\"_objectURL\" must be specified in ModelSettings");
-		if (!settings.expressions || settings.expressions.length === 0) { for (var _fi2 = 0; _fi2 < files.length; _fi2++) { var _f2 = files[_fi2]; var _fp2 = _f2.webkitRelativePath || _f2.name; if (_fp2 && _fp2.endsWith(".exp3.json") && !_fp2.endsWith("items_pinned_to_model.json")) { if (!settings.expressions) settings.expressions = []; var _found2 = false; for (var _ei2 = 0; _ei2 < settings.expressions.length; _ei2++) { if (settings.expressions[_ei2].File === _fp2) { _found2 = true; break; } } if (!_found2) { var _nm2 = _fp2.replace(/.exp3.json$/i, "").split("/").pop(); settings.expressions.push({ Name: _nm2, File: _fp2 }); } } } }
+		if (!settings.expressions) settings.expressions = []; { for (var _fi2 = 0; _fi2 < files.length; _fi2++) { var _f2 = files[_fi2]; var _fp2 = _f2.webkitRelativePath || _f2.name; if (_fp2 && _fp2.endsWith(".exp3.json") && !_fp2.endsWith("items_pinned_to_model.json")) { if (!settings.expressions) settings.expressions = []; var _found2 = false; for (var _ei2 = 0; _ei2 < settings.expressions.length; _ei2++) { if (settings.expressions[_ei2].File === _fp2) { _found2 = true; break; } } if (!_found2) { var _nm2 = _fp2.replace(/.exp3.json$/i, "").split("/").pop();try{_nm2=decodeURIComponent(_nm2)}catch(e){}try{var _x=!1;for(var _i=0;_i<_nm2.length;_i++){var _c=_nm2.charCodeAt(_i);if(_c>127&&_c<256)_x=!0;else if(_c>255){_x=!1;break}}if(_x){var _a=new Uint8Array(_nm2.length);for(_i=0;_i<_nm2.length;_i++)_a[_i]=_nm2.charCodeAt(_i);_nm2=new TextDecoder("shift_jis").decode(_a)}}catch(e2){} settings.expressions.push({ Name: _nm2, File: _fp2 }); } } } }try{if(settings.expressions&&settings.expressions.length>0){var _exprData={modelId:settings.url||"",groups:settings.expressions.map(function(e){return{name:e.Name,params:[]};}),entries:settings.expressions.map(function(e){return{name:e.Name,parameterId:"",blend:"Multiply",modelDefault:0,defaultValue:0,targetValue:1};})};localStorage.setItem("__AIRI_EXPR_DATA",JSON.stringify(_exprData))}}catch(e){}
 		settings.validateFiles(files.map((file) => encodeURI(file.webkitRelativePath)));
 		yield _FileLoader.upload(files, settings);
 		settings.resolveURL = function(url2) {
@@ -19755,6 +19756,7 @@ var _ZipLoader = class {
 				const actualPath = decodeURI(url.resolve(settings.url, definedFile));
 				if (filePaths.includes(actualPath)) requiredFilePaths.push(actualPath);
 			}
+			if (settings.expressions) { for (const _expr of settings.expressions) { if (filePaths.includes(_expr.File) && !requiredFilePaths.includes(_expr.File)) { requiredFilePaths.push(_expr.File); } } }
 			const files = yield _ZipLoader.getFiles(reader, requiredFilePaths);
 			for (let i = 0; i < files.length; i++) {
 				const path = requiredFilePaths[i];
@@ -19823,8 +19825,8 @@ ZipLoader.factory = (context, next) => __async(void 0, null, function* () {
 	if (zipBlob) {
 		if (!zipBlob.size) throw new Error("Empty zip file");
 		const reader = yield _ZipLoader.zipReader(zipBlob, sourceURL);
-		if (!settings) settings = yield _ZipLoader.createSettings(reader);try{var _allPaths=yield _ZipLoader.getFilePaths(reader);var _expPaths=_allPaths.filter(function(p){return p.endsWith(".exp3.json")&&!p.endsWith("items_pinned_to_model.json")});if(_expPaths.length>0&&(!settings.expressions||settings.expressions.length===0)){settings.expressions=_expPaths.map(function(p){var nm=p.replace(/.exp3.json$/i,"").split("/").pop();return{Name:nm,File:p}})}}catch(e){}
-		settings._objectURL = _ZipLoader.ZIP_PROTOCOL + _ZipLoader.uid + "/" + settings.url;
+		if (!settings) settings = yield _ZipLoader.createSettings(reader);try{var _allPaths=yield _ZipLoader.getFilePaths(reader);var _expPaths=_allPaths.filter(function(p){return p.endsWith(".exp3.json")&&!p.endsWith("items_pinned_to_model.json")});if(_expPaths.length>0){if(!settings.expressions)settings.expressions=[];var _existingFiles={};for(var _ei3=0;_ei3<settings.expressions.length;_ei3++){_existingFiles[settings.expressions[_ei3].File]=true;}for(var _pi=0;_pi<_expPaths.length;_pi++){if(!_existingFiles[_expPaths[_pi]]){var _nm2=_expPaths[_pi].replace(/.exp3.json$/i,"").split("/").pop();try{_nm2=decodeURIComponent(_nm2)}catch(e){}try{var _x=!1;for(var _i=0;_i<_nm2.length;_i++){var _c=_nm2.charCodeAt(_i);if(_c>127&&_c<256)_x=!0;else if(_c>255){_x=!1;break}}if(_x){var _a=new Uint8Array(_nm2.length);for(_i=0;_i<_nm2.length;_i++)_a[_i]=_nm2.charCodeAt(_i);_nm2=new TextDecoder("shift_jis").decode(_a)}}catch(e2){}settings.expressions.push({Name:_nm2,File:_expPaths[_pi]})}}}}catch(e){}
+		try{if(settings.expressions&&settings.expressions.length>0){var _exprData2={modelId:settings.url||"",groups:settings.expressions.map(function(e){return{name:e.Name,params:[]};}),entries:settings.expressions.map(function(e){return{name:e.Name,parameterId:"",blend:"Multiply",modelDefault:0,defaultValue:0,targetValue:1};})};localStorage.setItem("__AIRI_EXPR_DATA",JSON.stringify(_exprData2))}}catch(e){}settings._objectURL = _ZipLoader.ZIP_PROTOCOL + _ZipLoader.uid + "/" + settings.url;
 		const files = yield _ZipLoader.unzip(reader, settings);
 		files.settings = settings;
 		context.source = files;

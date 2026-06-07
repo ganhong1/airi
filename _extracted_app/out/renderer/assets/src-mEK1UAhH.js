@@ -6019,7 +6019,7 @@ var useLive2d = defineStore("live2d", () => {
 	const motionMap = useLocalStorageManualReset("settings/live2d/motion-map", {});
 	const { position, scale, reset: resetViewControl } = useL2dViewControl();
 	const modelParameters = useLocalStorageManualReset("settings/live2d/parameters", defaultModelParameters);
-	var DEFAULT_EMOTION_MAP = {happy:{expression:{target:null,intensity:1,duration:3},concurrent:false},sad:{expression:{target:null,intensity:1,duration:3},concurrent:false},angry:{expression:{target:null,intensity:1,duration:3},concurrent:false},think:{expression:{target:null,intensity:1,duration:3},concurrent:false},surprised:{expression:{target:null,intensity:1,duration:3},concurrent:false},awkward:{expression:{target:null,intensity:1,duration:3},concurrent:false},question:{expression:{target:null,intensity:1,duration:3},concurrent:false},curious:{expression:{target:null,intensity:1,duration:3},concurrent:false},neutral:{expression:{target:null,intensity:1,duration:3},concurrent:false}};
+	var DEFAULT_EMOTION_MAP = {};
 	const emotionMapRegistry = useLocalStorageManualReset("settings/live2d/emotion-map-registry", () => ({}));
 	const globalEmotionDefaults = useLocalStorageManualReset("settings/live2d/emotion-global-defaults", () => ({intensity: 1, duration: 3}));
 	var _migratedEmotionMap = false;
@@ -6045,6 +6045,30 @@ var useLive2d = defineStore("live2d", () => {
 	}
 	setTimeout(_migrateOldEmotionMap, 0);
 	const supportsNativeEmotionMotions = computed(() => availableMotions.value.some((m) => m.motionName in Emotion));
+	// --- Registry management ---
+	function deleteKeywordRoute(modelId, keyword) {
+		var reg = emotionMapRegistry.value;
+		if (reg[modelId] && reg[modelId].routes) {
+			delete reg[modelId].routes[keyword];
+			reg[modelId]._lastUpdated = Date.now();
+			emotionMapRegistry.value = JSON.parse(JSON.stringify(reg));
+		}
+	}
+	function deleteModelRegistry(modelId) {
+		var reg = JSON.parse(JSON.stringify(emotionMapRegistry.value));
+		delete reg[modelId];
+		emotionMapRegistry.value = reg;
+	}
+	function purgeOrphanedRegistries(knownModelIds) {
+		var reg = JSON.parse(JSON.stringify(emotionMapRegistry.value));
+		var ids = knownModelIds || [];
+		for (var mid in reg) {
+			if (reg.hasOwnProperty(mid) && ids.indexOf(mid) === -1) {
+				delete reg[mid];
+			}
+		}
+		emotionMapRegistry.value = reg;
+	}
 	function resetState() {
 		supportedControl.forEach((c) => resetViewControl(c));
 		currentMotion.reset();
@@ -6065,6 +6089,9 @@ var useLive2d = defineStore("live2d", () => {
 		DEFAULT_EMOTION_MAP,
 		globalEmotionDefaults,
 		supportsNativeEmotionMotions,
+		deleteKeywordRoute,
+		deleteModelRegistry,
+		purgeOrphanedRegistries,
 		onShouldUpdateView,
 		shouldUpdateView,
 		resetState
@@ -6421,7 +6448,9 @@ var Model_default = /* @__PURE__ */ defineComponent({
 				if (!response.ok) throw new Error(`Failed to fetch exp3 file: ${filePath} (${response.status})`);
 				return response.text();
 			};
-			await expressionController.initialise(expressionRefs, readExpFile);
+			try { var _saveExprData = localStorage.getItem("__AIRI_EXPR_DATA"); } catch(e) {}
+		await expressionController.initialise(expressionRefs, readExpFile);
+		try { if (_saveExprData) { var _saved = JSON.parse(_saveExprData); var _curr2 = JSON.parse(localStorage.getItem("__AIRI_EXPR_DATA") || "{}"); var _currKeys = {}; (_curr2.entries||[]).forEach(function(e){ _currKeys[typeof e==="string"?e:(e.name||e.parameterId)] = true; }); var _added = false; var _saveEntries = _saved.entries || []; for (var _si = 0; _si < _saveEntries.length; _si++) { var _se = _saveEntries[_si]; var _sk = typeof _se === "string" ? _se : (_se.name || _se.parameterId); if (!_currKeys[_sk]) { _curr2.entries.push(_se); try { var _xs2 = useExpressionStore(); _xs2.expressions.set(_sk, typeof _se === "string" ? {name:_sk} : {name:_sk, parameterId:_se.parameterId||"", blend:_se.blend||"Multiply", modelDefault:_se.modelDefault||0, defaultValue:_se.defaultValue||0, targetValue:_se.targetValue||1, currentValue:_se.modelDefault||0}); } catch(e2) {} _added = true; } }if (_added) { localStorage.setItem("__AIRI_EXPR_DATA", JSON.stringify(_curr2)); }} } catch(e) {}
 		}
 		async function setMotion(motionName, index) {
 			if (!model.value) {

@@ -286,7 +286,7 @@ function useLlmmarkerParser(options) {
 function useEmotionsMessageQueue(emotionsQueue) {
 	const normalizeEmotionName = (value) => {
 		const normalized = value.trim().toLowerCase();
-		if (EMOTION_VALUES.includes(normalized)) return normalized;
+		if (normalized.length > 0) return normalized;
 		return null;
 	};
 	const normalizeIntensity = (value) => {
@@ -300,7 +300,9 @@ function useEmotionsMessageQueue(emotionsQueue) {
 		if (jsonMatch) {
 			var payloadText = jsonMatch[1];
 			try {
-				var emotion = JSON.parse(payloadText)?.emotion;
+				var parsed = JSON.parse(payloadText);
+					// Try "emotion" key first (legacy), then first string-valued key
+					var emotion = parsed?.emotion;
 				if (typeof emotion === "string") {
 					var normalized = normalizeEmotionName(emotion);
 					if (normalized) return { ok: true, emotion: { name: normalized, intensity: 1 } };
@@ -309,10 +311,31 @@ function useEmotionsMessageQueue(emotionsQueue) {
 						var normalized2 = normalizeEmotionName(emotion.name);
 						if (normalized2) return { ok: true, emotion: { name: normalized2, intensity: normalizeIntensity(emotion.intensity) } };
 					}
+				} else if (parsed && typeof parsed === "object") {
+					// General: first string-valued key
+					for (var k in parsed) {
+						if (parsed.hasOwnProperty(k) && typeof parsed[k] === "string") {
+							var normalized3 = normalizeEmotionName(parsed[k]);
+							if (normalized3) return { ok: true, emotion: { name: normalized3, intensity: 1 } };
+						}
+					}
+					// General: first truthy non-emotion key (boolean shortcut: {"qqy":true})
+					for (var k2 in parsed) {
+						if (parsed.hasOwnProperty(k2) && parsed[k2] && k2 !== "emotion") {
+							var normalized4 = normalizeEmotionName(k2);
+							if (normalized4) return { ok: true, emotion: { name: normalized4, intensity: 1 } };
+						}
+					}
 				}
 			} catch (e) {
 				console.warn("[parseActEmotion] JSON parse failed: " + payloadText, e);
 			}
+		}
+		// Bare keyword format: <|ACT:qqy|>
+		var bareMatch = /<\|ACT\s*:\s*([^\s|{}]+)\s*\|>/i.exec(content);
+		if (bareMatch) {
+			var normalized5 = normalizeEmotionName(bareMatch[1]);
+			if (normalized5) return { ok: true, emotion: { name: normalized5, intensity: 1 } };
 		}
 		// Legacy format: <|ACT:"emotion":"happy"|>
 		var legacyMatch = /<\|ACT\s*(?::\s*)?\"emotion\"\s*:\s*\"([^\"]+)\"[^|]*\|>/i.exec(content);

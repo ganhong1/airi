@@ -13,7 +13,7 @@ function message(prefix, suffix) {
 		role: "system",
 		content: [
 			prefix,
-			EMOTION_VALUES.map((emotion) => `- ${emotion} (Emotion for feeling ${EMOTION_EmotionMotionName_value[emotion]})`).join("\n"),
+			(function(){try{var reg=JSON.parse(localStorage.getItem("settings/live2d/emotion-map-registry")||"{}");var all=[];var seen={};for(var mid in reg){if(reg.hasOwnProperty(mid)&&reg[mid].routes){var ks=Object.keys(reg[mid].routes);for(var i=0;i<ks.length;i++){if(!seen[ks[i]]){seen[ks[i]]=1;all.push(ks[i]);}}}}if(all.length>0)return all.map(function(k){return "- "+k;}).join("\n");}catch(e){}return EMOTION_VALUES.map(function(emotion){return "- "+emotion+" (Emotion for feeling "+EMOTION_EmotionMotionName_value[emotion]+")";}).join("\n");})(),
 			suffix
 		].join("\n\n")
 	};

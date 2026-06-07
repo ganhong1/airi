@@ -705,7 +705,7 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 		const expressionStore = useExpressionStore();
 		const { expressions, expressionGroups, _activeGroup } = storeToRefs(expressionStore); function _toggleExprGroup(groupName) { expressionStore.toggle(groupName); }
 		// Populate expression data from localStorage when Pinia store is empty (cross-context fallback)
-		watch(expressionGroups, function(val) { if (val && val.size === 0) { try { var raw = localStorage.getItem("__AIRI_EXPR_DATA"); if (raw) { var data = JSON.parse(raw); var gs = expressionStore.expressionGroups; var es = expressionStore.expressions; var gList = data.groups || []; for (var i = 0; i < gList.length; i++) { var g = gList[i]; gs.set(g.name, {name:g.name, parameters:g.params||[]}); } var eList = data.entries || []; for (var j = 0; j < eList.length; j++) { var _ej = eList[j]; var _ejName = typeof _ej === "string" ? _ej : (_ej.name || _ej.parameterId); es.set(_ejName, typeof _ej === "string" ? {name:_ejName} : {name:_ejName,parameterId:_ej.parameterId,blend:_ej.blend,modelDefault:_ej.modelDefault,defaultValue:_ej.defaultValue,targetValue:_ej.targetValue,currentValue:_ej.modelDefault}); } } } catch(e) {} } }, { immediate: true });window.addEventListener("storage",function(e){if(e.key==="__AIRI_EXPR_DATA"){var xs=useExpressionStore();var gs=xs.expressionGroups;var es=xs.expressions;gs.clear();es.clear();try{if(e.newValue){var d=JSON.parse(e.newValue);var gL=d.groups||[];for(var i=0;i<gL.length;i++){var g=gL[i];gs.set(g.name,{name:g.name,parameters:g.params||[]})}var eL=d.entries||[];for(var j=0;j<eL.length;j++){var _ejj=eL[j];var _ejjName=typeof _ejj==="string"?_ejj:(_ejj.name||_ejj.parameterId);es.set(_ejjName,typeof _ejj==="string"?{name:_ejjName}:{name:_ejjName,parameterId:_ejj.parameterId,blend:_ejj.blend,modelDefault:_ejj.modelDefault,defaultValue:_ejj.defaultValue,targetValue:_ejj.targetValue,currentValue:_ejj.modelDefault})}}}catch(err){}}})
+		watch(expressionGroups, function(val) { try { var raw = localStorage.getItem("__AIRI_EXPR_DATA"); if (raw) { var data = JSON.parse(raw); var gs = expressionStore.expressionGroups; var es = expressionStore.expressions; var gList = data.groups || []; for (var i = 0; i < gList.length; i++) { var g = gList[i]; gs.set(g.name, {name:g.name, parameters:g.params||[]}); } var eList = data.entries || []; for (var j = 0; j < eList.length; j++) { var _ej = eList[j]; var _ejName = typeof _ej === "string" ? _ej : (_ej.name || _ej.parameterId); es.set(_ejName, typeof _ej === "string" ? {name:_ejName} : {name:_ejName,parameterId:_ej.parameterId,blend:_ej.blend,modelDefault:_ej.modelDefault,defaultValue:_ej.defaultValue,targetValue:_ej.targetValue,currentValue:_ej.modelDefault}); } } } catch(e) {}  }, { immediate: true });window.addEventListener("storage",function(e){if(e.key==="__AIRI_EXPR_DATA"){var xs=useExpressionStore();var gs=xs.expressionGroups;var es=xs.expressions;gs.clear();es.clear();try{if(e.newValue){var d=JSON.parse(e.newValue);var gL=d.groups||[];for(var i=0;i<gL.length;i++){var g=gL[i];gs.set(g.name,{name:g.name,parameters:g.params||[]})}var eL=d.entries||[];for(var j=0;j<eL.length;j++){var _ejj=eL[j];var _ejjName=typeof _ejj==="string"?_ejj:(_ejj.name||_ejj.parameterId);es.set(_ejjName,typeof _ejj==="string"?{name:_ejjName}:{name:_ejjName,parameterId:_ejj.parameterId,blend:_ejj.blend,modelDefault:_ejj.modelDefault,defaultValue:_ejj.defaultValue,targetValue:_ejj.targetValue,currentValue:_ejj.modelDefault})}}}catch(err){}}})
 
 		/**
 		* Check if an expression group is currently active.
@@ -809,26 +809,27 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 				});
 			}
 			// Fallback: read from localStorage when Pinia store is empty (cross-context)
-			if (opts.length <= 1) { try { var raw = localStorage.getItem("__AIRI_EXPR_DATA"); if (raw) { var data = JSON.parse(raw); var gs = data.groups || []; var es = data.entries || []; for (var gi = 0; gi < gs.length; gi++) { var gn = typeof gs[gi] === "string" ? gs[gi] : gs[gi].name; if (!seen.has(gn)) { seen.add(gn); opts.push({ value: gn, label: gn + " (group)" }); } } for (var ei = 0; ei < es.length; ei++) { var en = typeof es[ei] === "string" ? es[ei] : (es[ei].name || es[ei].parameterId); if (!seen.has(en)) { seen.add(en); opts.push({ value: en, label: en }); } } } } catch(e) {} }
+			try { var raw = localStorage.getItem("__AIRI_EXPR_DATA"); if (raw) { var data = JSON.parse(raw); var gs = data.groups || []; var es = data.entries || []; for (var gi = 0; gi < gs.length; gi++) { var gn = typeof gs[gi] === "string" ? gs[gi] : gs[gi].name; if (!seen.has(gn)) { seen.add(gn); opts.push({ value: gn, label: gn + " (group)" }); } } for (var ei = 0; ei < es.length; ei++) { var en = typeof es[ei] === "string" ? es[ei] : (es[ei].name || es[ei].parameterId); if (!seen.has(en)) { seen.add(en); opts.push({ value: en, label: en }); } } } } catch(e) {} 
 			return opts;
 		}, function(v) { _exprOpts.value = v; }, { immediate: true, deep: true });
 		const expressionSelectOptions = computed(function() { return _exprOpts.value; });
-		function loadEmotionRoutes() {
+		function loadEmotionRoutes() { console.log("[EMR] loadEmotionRoutes called");
 			var mid = useSettings().stageModelSelected;
 			if (!mid) { emotionRouteForm.value = {}; return; }
 			var entry = live2d.emotionMapRegistry[mid];
 			if (entry && entry.routes) {
 				emotionRouteForm.value = JSON.parse(JSON.stringify(entry.routes));
 			} else {
-				var routes = JSON.parse(JSON.stringify(live2d.DEFAULT_EMOTION_MAP));
-				var groups = Array.from(expressionStore.expressionGroups.keys());
-				var emotionKeys = Object.keys(routes);
-				for (var i = 0; i < Math.min(emotionKeys.length, groups.length); i++) {
-					routes[emotionKeys[i]].expression.target = groups[i];
-				}
-				var displayName = (useSettings().stageModelSelectedDisplayModel && useSettings().stageModelSelectedDisplayModel.name) || mid;
-				live2d.emotionMapRegistry[mid] = { name: displayName, routes: routes };
-				emotionRouteForm.value = JSON.parse(JSON.stringify(routes));
+				var routes = {};
+			var groups = Array.from(expressionStore.expressionGroups.keys());
+			var entries = Array.from(expressionStore.expressions.keys());
+			var allExprs = groups.concat(entries.filter(function(e) { return groups.indexOf(e) === -1; }));
+			for (var i = 0; i < allExprs.length; i++) {
+				routes[allExprs[i]] = { expression: { target: allExprs[i], intensity: 1, duration: 3 }, concurrent: false };
+			}
+			var displayName = (useSettings().stageModelSelectedDisplayModel && useSettings().stageModelSelectedDisplayModel.name) || mid;
+			live2d.emotionMapRegistry[mid] = { name: displayName, routes: routes, _lastUpdated: Date.now() };
+			emotionRouteForm.value = JSON.parse(JSON.stringify(routes));
 			}
 		}
 		function saveEmotionRoute(emotion) {
@@ -840,6 +841,7 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 			var displayName = (useSettings().stageModelSelectedDisplayModel && useSettings().stageModelSelectedDisplayModel.name) || mid;
 			if (!reg[mid]) reg[mid] = { name: displayName, routes: {} };
 			reg[mid].routes[emotion] = JSON.parse(JSON.stringify(slot));
+			reg[mid]._lastUpdated = Date.now();
 		}
 		function removeEmotionRoute(emotion) {
 			var mid = useSettings().stageModelSelected;
@@ -848,7 +850,73 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 			delete emotionRouteForm.value[emotion];
 			emotionRouteForm.value = JSON.parse(JSON.stringify(emotionRouteForm.value));
 		}
-		function resetEmotionRoutes() {
+		function addKeywordRoute() { console.log("[EMR] addKeywordRoute called");
+			var mid = useSettings().stageModelSelected;
+			if (!mid) return;
+			var keyword = prompt("Enter keyword name:");
+			if (!keyword || !keyword.trim()) return;
+			var kw = keyword.trim().toLowerCase();
+			if (emotionRouteForm.value[kw]) { alert("Keyword '" + kw + "' already exists."); return; }
+			var form = JSON.parse(JSON.stringify(emotionRouteForm.value));
+			form[kw] = { concurrent: false };
+			emotionRouteForm.value = form;
+			saveEmotionRoute(kw);
+		}
+		function manageRegistries() {
+			var reg = unref(live2d).emotionMapRegistry || {};
+			var entries = Object.keys(reg).filter(function(k) { return reg.hasOwnProperty(k); });
+			var lines = [];
+			lines.push("=== Emotion Mapping Registry Manager ===" + "\n");
+			lines.push("Registered models: " + entries.length + "\n\n");
+			if (entries.length === 0) {
+				alert("No registered models. Registry is empty.");
+				return;
+			}
+			var currentMid = useSettings().stageModelSelected || "";
+			for (var i = 0; i < entries.length; i++) {
+				var mid = entries[i];
+				var entry = reg[mid] || {};
+				var name = entry.name || mid;
+				var kwCount = entry.routes ? Object.keys(entry.routes).length : 0;
+				var lastUpd = entry._lastUpdated ? new Date(entry._lastUpdated).toLocaleString() : "N/A";
+				var isActive = mid === currentMid;
+				lines.push((i + 1) + ". " + name + (isActive ? " [ACTIVE]" : "") + "\n");
+				lines.push("   Model ID: " + mid + "\n");
+				lines.push("   Keywords: " + kwCount + "\n");
+				lines.push("   Updated: " + lastUpd + "\n\n");
+			}
+			lines.push("---\nEnter a number to DELETE that model's registry, or 0 to cancel.\n");
+			lines.push("Type \"purge\" to remove orphaned registries.\n");
+			var action = prompt(lines.join(""));
+			if (!action) return;
+			if (action.toLowerCase() === "purge") {
+				if (confirm("Remove all registries for models that no longer exist?")) {
+					var knownIds = [currentMid];
+					var displayModels = useSettings().displayModels || [];
+					for (var dm = 0; dm < displayModels.length; dm++) {
+						if (displayModels[dm].id) knownIds.push(displayModels[dm].id);
+					}
+					unref(live2d).purgeOrphanedRegistries(knownIds);
+					alert("Orphaned registries cleaned.");
+				}
+				return;
+			}
+			var num = parseInt(action, 10);
+			if (num > 0 && num <= entries.length) {
+				var targetId = entries[num - 1];
+				if (targetId === currentMid) {
+					alert("Cannot delete the currently active model registry. Switch models first.");
+					return;
+				}
+				var targetName = reg[targetId] ? reg[targetId].name || targetId : targetId;
+				if (confirm("Delete ENTIRE registry for \"" + targetName + "\"?\nThis removes all " + (reg[targetId] && reg[targetId].routes ? Object.keys(reg[targetId].routes).length : 0) + " keyword mappings.\nThis action cannot be undone.")) {
+					unref(live2d).deleteModelRegistry(targetId);
+					alert("Deleted registry for: " + targetName);
+					manageRegistries();
+				}
+			}
+		}
+				function resetEmotionRoutes() {
 			var mid = useSettings().stageModelSelected;
 			if (!mid || !live2d.DEFAULT_EMOTION_MAP) return;
 			var reg = live2d.emotionMapRegistry;
@@ -1028,6 +1096,15 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 						})),
 						"mx-auto": ""
 					}, null, 8, ["colors"]), createVNode(unref(button_default), {
+					variant: "ghost",
+					size: "sm",
+					onClick: manageRegistries,
+					class: "mb-2 text-xs"
+				}, {
+					default: withCtx(function() { return [ createTextVNode(" Manage Registries ") ]; }),
+					_: 1
+				}),
+					createVNode(unref(button_default), {
 						variant: "secondary",
 						disabled: !canExtractColors.value,
 						onClick: _cache[6] || (_cache[6] = ($event) => _ctx.$emit("extractColorsFromModel"))
@@ -1730,7 +1807,7 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 					_: 1
 				}),
 				createVNode(unref(section_default), {
-					title: "Emotion Mapping Registry",
+					title: "Emotion Mapping Registry", onBeforeMount: function() { console.log("[EMR] Section mounting, emotionRouteForm keys:", Object.keys(emotionRouteForm.value)); },
 					icon: "i-solar:emoji-funny-square-bold-duotone",
 					class: normalizeClass([
 						"rounded-xl",
@@ -1761,6 +1838,19 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 							])
 						]),
 						createVNode(unref(button_default), {
+					variant: "ghost",
+					size: "sm",
+					onClick: manageRegistries,
+					class: "mb-2 text-xs"
+				}, {
+					default: withCtx(function() { return [ createTextVNode(" Manage Registries ") ]; }),
+					_: 1
+				}),
+					createBaseVNode("button", {
+							class: "mb-2 rounded-lg backdrop-blur-md bg-neutral-100/55 hover:bg-neutral-400/20 active:bg-neutral-400/30 dark:bg-neutral-700/60 dark:hover:bg-neutral-700/80 dark:active:bg-neutral-700/60 focus:ring-none border-2 border-solid border-neutral-300/30 dark:border-neutral-700/30 text-neutral-950 dark:text-neutral-100 focus:ring-2 font-medium outline-none transition-all duration-200 ease-in-out px-4 py-2 text-sm",
+							onClick: function() { addKeywordRoute(); }
+						}, " + Add Keyword "),
+					createVNode(unref(button_default), {
 							variant: "secondary",
 							onClick: resetEmotionRoutes,
 							class: "mb-3"
@@ -1768,7 +1858,7 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 							default: withCtx(function() { return [ createTextVNode(" Reset to Defaults ") ]; }),
 							_: 1
 						}),
-						(openBlock(true), createElementBlock(Fragment, null, renderList(["happy", "sad", "angry", "think", "surprised", "awkward", "question", "curious", "neutral"], function(emotion) {
+						(openBlock(true), createElementBlock(Fragment, null, renderList(Object.keys(emotionRouteForm.value).sort(), function(emotion) {
 							var route = emotionRouteForm.value[emotion] || {};
 							return (openBlock(), createElementBlock("div", {
 								key: emotion,
@@ -1816,8 +1906,16 @@ var live2d_default = /* @__PURE__ */ defineComponent({
 								}, {
 									default: withCtx(function() { return [ createTextVNode(" Test ") ]; }),
 									_: 1
+								}),
+								createVNode(unref(button_default), {
+									size: "xs",
+									variant: "ghost",
+									onClick: function() { if (confirm("Delete keyword '" + emotion + "'?")) { var md = useSettings().stageModelSelected; if (md) { live2d.deleteKeywordRoute(md, emotion); delete emotionRouteForm.value[emotion]; emotionRouteForm.value = JSON.parse(JSON.stringify(emotionRouteForm.value)); } } }
+								}, {
+									default: withCtx(function() { return [ createTextVNode(" × ") ]; }),
+									_: 1
 								})
-							]));
+						]));
 						}), 128)),
 						createVNode(unref(button_default), {
 							variant: "ghost",
@@ -1930,7 +2028,8 @@ var vrm_default = /* @__PURE__ */ defineComponent({
 							name: hex
 						})),
 						"mx-auto": ""
-					}, null, 8, ["colors"]), createVNode(unref(button_default), {
+					}, null, 8, ["colors"]),
+					createVNode(unref(button_default), {
 						variant: "secondary",
 						disabled: controlsLocked.value || !canExtractColors.value,
 						onClick: _cache[0] || (_cache[0] = ($event) => _ctx.$emit("extractColorsFromModel"))
