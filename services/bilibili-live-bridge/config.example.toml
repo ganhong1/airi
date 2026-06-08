@@ -1,0 +1,23 @@
+[connection]
+room_id = 3044248
+sessdata = ""
+
+[push]
+danmaku_sample_rate = 0.01
+gift_sample_rate = 0.01
+gift_immediate_threshold = 10000
+entry_effect_sample_rate = 0.0
+interact_default_rate = 0.0
+
+[messages]
+danmaku = true
+gift = true
+guard_buy = true
+super_chat = true
+super_chat_delete = true
+entry_effect = true
+interact = true
+heartbeat = false
+
+[filter]
+exclude_user_ids = []
