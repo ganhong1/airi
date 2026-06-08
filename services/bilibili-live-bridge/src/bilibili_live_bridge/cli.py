@@ -23,6 +23,9 @@ logger = get_logger("cli")
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+
     parser = argparse.ArgumentParser(description="B站直播弹幕 NDJSON 管道")
     parser.add_argument("--config", required=True, help="TOML 配置文件路径")
     args = parser.parse_args()

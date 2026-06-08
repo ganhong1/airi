@@ -9,3 +9,8 @@ __pycache__/
 dist/
 build/
 *.egg
+test_live.toml
+test_output.ndjson
+test_stderr.log
+_*.json
+_*.txt
