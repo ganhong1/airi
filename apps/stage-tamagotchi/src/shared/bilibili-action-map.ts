@@ -58,6 +58,11 @@ export const DEFAULT_BILIBILI_ACTION_RULES: BilibiliActionRule[] = [
     condition: null,
     action: '有用户进入直播间，不需要特别回应',
   },
+  {
+    type: 'bridge_health_failure',
+    condition: null,
+    action: '来个人告诉绀鸿说我的b站弹幕检测功能出问题了',
+  },
 ]
 
 // ── matching ─────────────────────────────────────────────────────────────

@@ -22,6 +22,7 @@ const EVENT_TYPE_LABELS: Record<string, string> = {
   entry_effect: '进场',
   interact: '互动',
   heartbeat: '心跳',
+  bridge_health_failure: '心跳故障',
 }
 
 function eventTypeLabel(etype: string, priority: number): string {
@@ -73,6 +74,10 @@ function formatEventDetail(etype: string, data: Record<string, unknown>): string
       const pop = Number(data.popularity ?? 0)
       return `人气值: ${pop}`
     }
+    case 'bridge_health_failure': {
+      const reason = String(data.reason ?? 'MCP 服务器无响应')
+      return reason
+    }
     default:
       return ''
   }
@@ -121,7 +126,7 @@ export const useMcpNotificationsStore = defineStore('mcp-notifications', () => {
     const { context } = createContext(window.electron.ipcRenderer)
     const unlisten = context.on(electronMcpNotification, (event) => {
       const payload = event.body
-      if (!payload || payload.method !== 'bilibili/high-priority-event')
+      if (!payload || (payload.method !== 'bilibili/high-priority-event' && payload.method !== 'bilibili/health-failure'))
         return
 
       const formatted = formatBilibiliEvent(payload.params, actionRules.value)

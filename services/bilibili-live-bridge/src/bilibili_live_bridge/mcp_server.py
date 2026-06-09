@@ -23,6 +23,58 @@ logger = get_logger("mcp")
 _RING_MAX = 500
 _RESTART_MAX = 3
 _RESTART_BASE_DELAY = 2.0
+_BILIBILI_HEARTBEAT_TIMEOUT = 120.0
+
+_PSEUDO_EVENTS: dict[str, dict[str, Any]] = {
+    "danmaku": {
+        "type": "danmaku",
+        "data": {"uname": "__health_check__", "msg": "health check pseudo event"},
+        "priority": 0,
+        "is_pseudo": True,
+    },
+    "gift": {
+        "type": "gift",
+        "data": {"uname": "__health_check__", "gift_name": "health check", "num": 1, "total_coin": 0},
+        "priority": 0,
+        "is_pseudo": True,
+    },
+    "guard_buy": {
+        "type": "guard_buy",
+        "data": {"uname": "__health_check__", "toast_msg": "health check pseudo event"},
+        "priority": 0,
+        "is_pseudo": True,
+    },
+    "super_chat": {
+        "type": "super_chat",
+        "data": {"uname": "__health_check__", "message": "health check pseudo event", "price": 0},
+        "priority": 0,
+        "is_pseudo": True,
+    },
+    "super_chat_delete": {
+        "type": "super_chat_delete",
+        "data": {"ids": [-1]},
+        "priority": 0,
+        "is_pseudo": True,
+    },
+    "entry_effect": {
+        "type": "entry_effect",
+        "data": {"uname": "__health_check__", "guard_level": 0},
+        "priority": 0,
+        "is_pseudo": True,
+    },
+    "interact": {
+        "type": "interact",
+        "data": {"uname": "__health_check__"},
+        "priority": 0,
+        "is_pseudo": True,
+    },
+    "heartbeat": {
+        "type": "heartbeat",
+        "data": {"popularity": 0},
+        "priority": 0,
+        "is_pseudo": True,
+    },
+}
 
 
 class _SessionHolder:
@@ -50,6 +102,9 @@ class BiliMcpServer(Server):
         self._config_path = config_path
         self._config: AppConfig | None = None
         self._session_holder = _SessionHolder()
+        self._started_at = time.time()
+        self._restart_count = 0
+        self._last_bilibili_heartbeat_at: float | None = None
         self._ring: list[dict[str, Any]] = []
         self._ring_lock = asyncio.Lock()
         self._notify_queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
@@ -99,13 +154,30 @@ class BiliMcpServer(Server):
                             },
                         },
                     },
-                )
+                ),
+                Tool(
+                    name="bilibili_health_check",
+                    description="健康检查：Layer 1 伪事件往返验证 MCP 传输层，Layer 2 检查 B站 API 连接状态",
+                    inputSchema={
+                        "type": "object",
+                        "properties": {
+                            "pseudo_event_type": {
+                                "type": "string",
+                                "description": "请求返回的伪事件类型（8 种之一：danmaku/gift/guard_buy/super_chat/super_chat_delete/entry_effect/interact/heartbeat）",
+                                "enum": list(_PSEUDO_EVENTS.keys()),
+                            },
+                        },
+                        "required": ["pseudo_event_type"],
+                    },
+                ),
             ]
 
         @self.call_tool()
         async def handle_call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
             if name == "bilibili_get_recent_events":
                 return await self._handle_get_recent_events(arguments)
+            if name == "bilibili_health_check":
+                return await self._handle_health_check(arguments)
             return [TextContent(type="text", text=f"Unknown tool: {name}")]
 
     # ── tool implementations ──────────────────────────────────────────
@@ -132,6 +204,50 @@ class BiliMcpServer(Server):
             lines.append(f"[{label}] {detail}" if detail else f"[{label}] {json.dumps(data, ensure_ascii=False)}")
 
         return [TextContent(type="text", text="\n".join(lines))]
+
+    # ── health check ────────────────────────────────────────────────────
+
+    async def _handle_health_check(self, args: dict[str, Any]) -> list[TextContent]:
+        pseudo_type = args.get("pseudo_event_type", "")
+        if pseudo_type not in _PSEUDO_EVENTS:
+            return [TextContent(
+                type="text",
+                text=json.dumps({"error": f"Unknown pseudo_event_type: {pseudo_type}"}),
+            )]
+
+        pseudo = dict(_PSEUDO_EVENTS[pseudo_type])
+        pseudo["timestamp"] = time.time()
+
+        subprocess_alive = (
+            self._subprocess is not None and self._subprocess.returncode is None
+        )
+
+        bilibili_connected = False
+        last_bilibili_heartbeat_age: float | None = None
+        if self._last_bilibili_heartbeat_at is not None:
+            last_bilibili_heartbeat_age = time.time() - self._last_bilibili_heartbeat_at
+            bilibili_connected = last_bilibili_heartbeat_age < _BILIBILI_HEARTBEAT_TIMEOUT
+
+        status: str
+        if subprocess_alive and self._restart_count == 0 and bilibili_connected:
+            status = "healthy"
+        else:
+            status = "degraded"
+
+        resp = {
+            "status": status,
+            "uptime_seconds": time.time() - self._started_at,
+            "room_id": self._config.room_id if self._config else None,
+            "ring_size": len(self._ring),
+            "layer1": {"pseudo_event": pseudo},
+            "layer2": {
+                "bilibili_connected": bilibili_connected,
+                "last_bilibili_heartbeat_age_seconds": last_bilibili_heartbeat_age,
+            },
+            "subprocess_alive": subprocess_alive,
+            "restart_count": self._restart_count,
+        }
+        return [TextContent(type="text", text=json.dumps(resp, ensure_ascii=False))]
 
     # ── subprocess management ─────────────────────────────────────────
 
@@ -205,6 +321,7 @@ class BiliMcpServer(Server):
             if not line:
                 if restart_count < _RESTART_MAX:
                     restart_count += 1
+                    self._restart_count += 1
                     delay = _RESTART_BASE_DELAY ** restart_count
                     logger.warn(
                         "NDJSON process exited, restart {n}/{max} in {d:.1f}s",
@@ -224,6 +341,10 @@ class BiliMcpServer(Server):
             except json.JSONDecodeError:
                 logger.warn("Invalid NDJSON line: {line}", line=line[:100])
                 continue
+
+            # Track B站 heartbeat for Layer 2 health check
+            if event.get("type") == "heartbeat":
+                self._last_bilibili_heartbeat_at = time.time()
 
             # Ring buffer
             async with self._ring_lock:

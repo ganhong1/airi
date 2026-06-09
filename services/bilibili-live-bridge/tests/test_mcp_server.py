@@ -12,6 +12,7 @@ from bilibili_live_bridge.mcp_server import (
     BiliMcpServer,
     _event_type_label,
     _format_event_detail,
+    _PSEUDO_EVENTS,
     _SessionHolder,
     _RING_MAX,
 )
@@ -268,8 +269,10 @@ class TestMcpHandlers:
         req = types.ListToolsRequest(method="tools/list", params=None)
         result = await handler(req)
         tools = result.root.tools
-        assert len(tools) == 1
-        assert tools[0].name == "bilibili_get_recent_events"
+        assert len(tools) == 2
+        tool_names = [t.name for t in tools]
+        assert "bilibili_get_recent_events" in tool_names
+        assert "bilibili_health_check" in tool_names
 
     @pytest.mark.asyncio
     async def test_call_tool_unknown_tool(self, server):
@@ -487,3 +490,113 @@ class TestNotificationConstruction:
         )
         assert notif.method == "bilibili/high-priority-event"
         assert notif.params["type"] == "super_chat"
+
+
+# ── health check ────────────────────────────────────────────────────────────
+
+
+class TestHealthCheck:
+    @pytest.fixture
+    def server(self):
+        return BiliMcpServer("test_config.toml")
+
+    @pytest.fixture
+    def server_with_heartbeat(self):
+        srv = BiliMcpServer("test_config.toml")
+        srv._last_bilibili_heartbeat_at = time.time()
+        return srv
+
+    @pytest.mark.asyncio
+    async def test_health_check_returns_healthy_by_default(self, server):
+        """Default state (no subprocess, no heartbeat) → degraded because
+        subprocess_alive is False. Inject a live subprocess mock + heartbeat
+        to get healthy."""
+        server._config = MagicMock()
+        server._config.room_id = 12345
+        server._subprocess = MagicMock()
+        server._subprocess.returncode = None
+        server._last_bilibili_heartbeat_at = time.time()
+
+        result = await server._handle_health_check({"pseudo_event_type": "danmaku"})
+        data = json.loads(result[0].text)
+        assert data["status"] == "healthy"
+        assert data["room_id"] == 12345
+
+    @pytest.mark.asyncio
+    async def test_layer1_returns_requested_pseudo_event(self, server_with_heartbeat):
+        result = await server_with_heartbeat._handle_health_check(
+            {"pseudo_event_type": "gift"}
+        )
+        data = json.loads(result[0].text)
+        pseudo = data["layer1"]["pseudo_event"]
+        assert pseudo["type"] == "gift"
+        assert pseudo["is_pseudo"] is True
+        assert "timestamp" in pseudo
+        assert pseudo["priority"] == 0
+
+    @pytest.mark.asyncio
+    async def test_layer1_rejects_unknown_pseudo_type(self, server):
+        result = await server._handle_health_check(
+            {"pseudo_event_type": "unknown_type"}
+        )
+        data = json.loads(result[0].text)
+        assert "error" in data
+
+    @pytest.mark.asyncio
+    async def test_layer2_bilibili_connected_true(self, server):
+        server._config = MagicMock()
+        server._config.room_id = 1
+        server._last_bilibili_heartbeat_at = time.time()
+
+        result = await server._handle_health_check({"pseudo_event_type": "danmaku"})
+        data = json.loads(result[0].text)
+        assert data["layer2"]["bilibili_connected"] is True
+        assert data["layer2"]["last_bilibili_heartbeat_age_seconds"] is not None
+        assert data["layer2"]["last_bilibili_heartbeat_age_seconds"] < 5
+
+    @pytest.mark.asyncio
+    async def test_layer2_bilibili_connected_false(self, server):
+        server._config = MagicMock()
+        server._config.room_id = 1
+        # No heartbeat received
+        server._last_bilibili_heartbeat_at = None
+
+        result = await server._handle_health_check({"pseudo_event_type": "danmaku"})
+        data = json.loads(result[0].text)
+        assert data["layer2"]["bilibili_connected"] is False
+
+    @pytest.mark.asyncio
+    async def test_returns_degraded_after_restart(self, server):
+        server._config = MagicMock()
+        server._config.room_id = 1
+        server._last_bilibili_heartbeat_at = time.time()
+        server._restart_count = 1  # Simulate a restart
+
+        result = await server._handle_health_check({"pseudo_event_type": "danmaku"})
+        data = json.loads(result[0].text)
+        assert data["status"] == "degraded"
+        assert data["restart_count"] == 1
+
+    @pytest.mark.asyncio
+    async def test_includes_uptime(self, server):
+        server._config = MagicMock()
+        server._config.room_id = 1
+        server._last_bilibili_heartbeat_at = time.time()
+        server._started_at = time.time() - 60  # Started 60s ago
+
+        result = await server._handle_health_check({"pseudo_event_type": "danmaku"})
+        data = json.loads(result[0].text)
+        assert data["uptime_seconds"] >= 60
+
+    @pytest.mark.asyncio
+    async def test_all_eight_pseudo_event_types(self, server):
+        """Every pseudo event type in _PSEUDO_EVENTS is valid."""
+        server._config = MagicMock()
+        server._config.room_id = 1
+        server._last_bilibili_heartbeat_at = time.time()
+
+        for etype in _PSEUDO_EVENTS:
+            result = await server._handle_health_check({"pseudo_event_type": etype})
+            data = json.loads(result[0].text)
+            assert "error" not in data
+            assert data["layer1"]["pseudo_event"]["type"] == etype

@@ -45,6 +45,41 @@ interface McpServerSession {
 
 export type McpNotificationForwarder = (payload: ElectronMcpNotificationPayload) => void
 
+// ── health check types ──────────────────────────────────────────────────
+
+export interface McpHealthCheckConfig {
+  intervalMs: number
+  requestTimeoutMs: number
+  gracePeriodMs: number
+  enabled: boolean
+}
+
+const DEFAULT_HEALTH_CHECK_CONFIG: McpHealthCheckConfig = {
+  intervalMs: 180_000,
+  requestTimeoutMs: 20_000,
+  gracePeriodMs: 180_000,
+  enabled: true,
+}
+
+export type McpHealthCheckState = 'healthy' | 'unresponsive' | 'failed'
+
+export interface McpHealthCheckTracker {
+  state: McpHealthCheckState
+  firstFailureAt: number | null
+  lastCheckAt: number
+  lastResponse: Record<string, unknown> | null
+  consecutiveFailures: number
+}
+
+const HEALTH_CHECK_EVENT_TYPES = [
+  'danmaku', 'gift', 'guard_buy', 'super_chat',
+  'super_chat_delete', 'entry_effect', 'interact', 'heartbeat',
+]
+
+function randomHealthCheckEventType(): string {
+  return HEALTH_CHECK_EVENT_TYPES[Math.floor(Math.random() * HEALTH_CHECK_EVENT_TYPES.length)]
+}
+
 export interface McpStdioManager {
   ensureConfigFile: () => Promise<{ path: string }>
   openConfigFile: () => Promise<{ path: string }>
@@ -58,6 +93,12 @@ export interface McpStdioManager {
   testServer: (payload: ElectronMcpStdioTestPayload) => Promise<ElectronMcpStdioTestResult>
   /** Set a callback to forward MCP server notifications to the renderer. */
   setNotificationForwarder: (forwarder: McpNotificationForwarder | null) => void
+  /** Start periodic health checks for all running MCP servers. */
+  startHealthChecks: (config?: Partial<McpHealthCheckConfig>) => void
+  /** Stop all health checks. */
+  stopHealthChecks: () => void
+  /** Get health check state for each server. */
+  getHealthCheckStates: () => Map<string, McpHealthCheckTracker>
 }
 
 const defaultMcpConfig: ElectronMcpStdioConfigFile = {
@@ -118,7 +159,7 @@ async function closeSession(session: McpServerSession) {
 }
 
 /** MCP notification methods that the forwarder listens for. */
-const mcpNotificationMethods = ['bilibili/high-priority-event']
+const mcpNotificationMethods = ['bilibili/high-priority-event', 'bilibili/health-failure']
 
 export function createMcpStdioManager(): McpStdioManager {
   const log = useLogg('main/mcp-stdio').useGlobalConfig()
@@ -456,6 +497,134 @@ export function createMcpStdioManager(): McpStdioManager {
     notificationForwarder = forwarder
   }
 
+  // ── health check ────────────────────────────────────────────────────
+
+  let healthConfig: McpHealthCheckConfig = { ...DEFAULT_HEALTH_CHECK_CONFIG }
+  const healthTrackers = new Map<string, McpHealthCheckTracker>()
+  const healthFailedNotified = new Map<string, boolean>()
+  let healthTimer: ReturnType<typeof setInterval> | null = null
+
+  function getHealthTracker(serverName: string): McpHealthCheckTracker {
+    let tracker = healthTrackers.get(serverName)
+    if (!tracker) {
+      tracker = {
+        state: 'healthy',
+        firstFailureAt: null,
+        lastCheckAt: 0,
+        lastResponse: null,
+        consecutiveFailures: 0,
+      }
+      healthTrackers.set(serverName, tracker)
+    }
+    return tracker
+  }
+
+  async function performHealthCheck() {
+    const now = Date.now()
+    for (const [serverName, session] of sessions) {
+      const tracker = getHealthTracker(serverName)
+      tracker.lastCheckAt = now
+
+      const pseudoType = randomHealthCheckEventType()
+      try {
+        const result = await session.client.callTool(
+          {
+            name: 'bilibili_health_check',
+            arguments: { pseudo_event_type: pseudoType },
+          },
+          undefined,
+          {
+            timeout: healthConfig.requestTimeoutMs,
+            maxTotalTimeout: healthConfig.requestTimeoutMs + 5_000,
+          },
+        )
+
+        // Parse the response text
+        const content = result.content as Array<{ type: string, text?: string }> | undefined
+        const textContent = content?.find(c => c.type === 'text')
+        const response = textContent?.text ? JSON.parse(textContent.text) as Record<string, unknown> : null
+
+        tracker.lastResponse = response
+
+        if (response && response.status === 'healthy') {
+          tracker.state = 'healthy'
+          tracker.firstFailureAt = null
+          tracker.consecutiveFailures = 0
+          healthFailedNotified.delete(serverName)
+          log.withFields({ serverName }).debug('health check: healthy')
+        }
+        else {
+          // degraded — Python is alive but something's off, log only
+          const restartCount = response?.restart_count ?? '?'
+          const layer2 = (response?.layer2 as Record<string, unknown> | undefined)
+          const bilibiliConnected = layer2?.bilibili_connected ?? '?'
+          log.withFields({ serverName }).warn(
+            `health check: degraded (restart_count=${restartCount}, bilibili_connected=${bilibiliConnected})`,
+          )
+          // Reset failure tracking since we got a response
+          tracker.state = 'healthy'
+          tracker.firstFailureAt = null
+          tracker.consecutiveFailures = 0
+        }
+      }
+      catch (error) {
+        tracker.consecutiveFailures += 1
+        tracker.lastResponse = null
+        log.withFields({ serverName }).withError(error).warn(
+          `health check failed (consecutive=${tracker.consecutiveFailures})`,
+        )
+
+        if (tracker.firstFailureAt === null) {
+          tracker.firstFailureAt = now
+          tracker.state = 'unresponsive'
+        }
+        else if (now - tracker.firstFailureAt >= healthConfig.gracePeriodMs) {
+          tracker.state = 'failed'
+          if (!healthFailedNotified.get(serverName)) {
+            healthFailedNotified.set(serverName, true)
+            const forwarder = notificationForwarder
+            if (forwarder) {
+              log.withFields({ serverName }).error('health check: FAILED, firing notification')
+              forwarder({
+                serverName,
+                method: 'bilibili/health-failure',
+                params: {
+                  type: 'bridge_health_failure',
+                  reason: `MCP server unresponsive for ${Math.round((now - tracker.firstFailureAt) / 1000)}s`,
+                  consecutiveFailures: tracker.consecutiveFailures,
+                },
+              })
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const startHealthChecks = (config?: Partial<McpHealthCheckConfig>) => {
+    if (config) {
+      healthConfig = { ...healthConfig, ...config }
+    }
+    if (!healthConfig.enabled)
+      return
+
+    stopHealthChecks()
+    log.withFields(healthConfig).info('starting health checks')
+    healthTimer = setInterval(performHealthCheck, healthConfig.intervalMs)
+  }
+
+  const stopHealthChecks = () => {
+    if (healthTimer !== null) {
+      clearInterval(healthTimer)
+      healthTimer = null
+      log.info('health checks stopped')
+    }
+  }
+
+  const getHealthCheckStates = (): Map<string, McpHealthCheckTracker> => {
+    return new Map(healthTrackers)
+  }
+
   return {
     ensureConfigFile,
     openConfigFile,
@@ -468,6 +637,9 @@ export function createMcpStdioManager(): McpStdioManager {
     writeConfigText,
     testServer,
     setNotificationForwarder,
+    startHealthChecks,
+    stopHealthChecks,
+    getHealthCheckStates,
   }
 }
 
