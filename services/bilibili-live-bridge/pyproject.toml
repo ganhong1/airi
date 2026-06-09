@@ -7,6 +7,28 @@ name = "bilibili-live-bridge"
 version = "0.1.0"
 description = "B站直播弹幕 NDJSON 管道，独立于 AIRI"
 requires-python = ">=3.11"
+dependencies = [
+    "mcp>=1.0.0",
+    "aiohttp>=3.8",
+    "anyio>=4.0",
+]
 
 [project.scripts]
 bili-live = "bilibili_live_bridge.cli:main"
+bili-live-mcp = "bilibili_live_bridge.mcp_server:main"
+
+[tool.coverage.run]
+source = ["src/bilibili_live_bridge"]
+omit = [
+    "src/bilibili_live_bridge/__main__.py",
+    "src/bilibili_live_bridge/cli.py",
+]
+
+[tool.coverage.report]
+exclude_also = [
+    "if __name__ == .__main__.:",
+    "def main\\(\\):",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
